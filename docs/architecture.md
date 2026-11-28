@@ -51,7 +51,7 @@ flowchart TB
     end
 
     subgraph Neon["Neon Postgres (followoo-database)"]
-        Tables["tables: updates, users, subscriptions, usage_events,<br/>sync_keys (wrapped keys only),<br/>analysis_snapshots (ciphertext + iv only)"]
+        Tables["tables: updates, users, subscriptions, usage_events,<br/>sync_keys (wrapped keys only),<br/>analysis_snapshots (ciphertext + iv,<br/>encrypted export-date label)"]
         MainDB["main branch - production"]
         PreviewDB["preview-backend branch - staging"]
     end
