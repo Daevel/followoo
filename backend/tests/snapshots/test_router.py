@@ -39,9 +39,9 @@ def test_post_snapshots_creates_a_row(client: TestClient) -> None:
     body = response.json()
     assert "id" in body
     assert "created_at" in body
-    # Only ciphertext/iv/id/timestamp ever appear - never the plaintext
-    # analysis or any follower/unfollower data.
-    assert set(body.keys()) == {"id", "created_at"}
+    # Only id, timestamp and the (optional) encrypted meta ever appear -
+    # never the plaintext analysis or any follower/unfollower data.
+    assert set(body.keys()) == {"id", "created_at", "encrypted_meta", "meta_iv"}
 
 
 def test_get_snapshots_lists_newest_first(client: TestClient) -> None:
@@ -149,3 +149,40 @@ def test_snapshots_endpoints_require_authentication() -> None:
     response = TestClient(app).get("/snapshots")
 
     assert response.status_code == 401
+
+
+def test_snapshots_carry_the_encrypted_meta_through(client: TestClient) -> None:
+    created = client.post(
+        "/snapshots",
+        json={
+            "encrypted_blob": "c",
+            "iv": "iv",
+            "encrypted_meta": "meta-ciphertext",
+            "meta_iv": "meta-iv",
+        },
+    ).json()
+    assert created["encrypted_meta"] == "meta-ciphertext"
+
+    listed = client.get("/snapshots").json()
+    assert listed[0]["encrypted_meta"] == "meta-ciphertext"
+    assert listed[0]["meta_iv"] == "meta-iv"
+
+    detail = client.get(f"/snapshots/{created['id']}").json()
+    assert detail["meta_iv"] == "meta-iv"
+
+
+def test_snapshots_without_meta_list_it_as_null(client: TestClient) -> None:
+    client.post("/snapshots", json={"encrypted_blob": "c", "iv": "iv"})
+
+    item = client.get("/snapshots").json()[0]
+    assert item["encrypted_meta"] is None
+    assert item["meta_iv"] is None
+
+
+def test_post_snapshots_rejects_meta_without_its_iv(client: TestClient) -> None:
+    response = client.post(
+        "/snapshots",
+        json={"encrypted_blob": "c", "iv": "iv", "encrypted_meta": "meta"},
+    )
+
+    assert response.status_code == 422

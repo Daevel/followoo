@@ -200,4 +200,13 @@ analysis_snapshots = sa.Table(
     sa.Column(
         "schema_version", sa.Integer(), nullable=False, server_default=sa.text("1")
     ),
+    # Small client-encrypted label (today the export date) and its nonce,
+    # null for rows saved before it existed. See
+    # d4c74ad8cbfe_add_encrypted_meta_to_analysis_snapshots.py.
+    sa.Column("encrypted_meta", sa.Text(), nullable=True),
+    sa.Column("meta_iv", sa.Text(), nullable=True),
+    sa.CheckConstraint(
+        "(encrypted_meta IS NULL) = (meta_iv IS NULL)",
+        name="ck_analysis_snapshots_meta_pair",
+    ),
 )
