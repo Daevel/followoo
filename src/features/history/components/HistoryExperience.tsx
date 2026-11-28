@@ -34,9 +34,10 @@ import type { InstagramAnalysisResult } from "@/types/instagram.types";
 import { useHistorySnapshots } from "../hooks/useHistorySnapshots";
 import { useOpenSnapshot } from "../hooks/useOpenSnapshot";
 import { useSnapshotComparison } from "../hooks/useSnapshotComparison";
-import type { SnapshotListItem } from "../services/historyService";
+import type { HistoryEntry } from "../services/snapshotMeta";
 import {
-  formatSnapshotDate,
+  formatComparisonSide,
+  formatExportDateTime,
   formatSnapshotDay,
 } from "../utils/formatSnapshotDate";
 import { SnapshotComparisonView } from "./SnapshotComparisonView";
@@ -72,14 +73,13 @@ function LatestChange({
           Latest change
         </h2>
         <p className="text-fg-faint hidden text-xs sm:block">
-          Your last two analyses, compared automatically
+          Your last two exports, compared automatically
         </p>
       </div>
       <div className="border-line-subtle bg-surface-1 shadow-elev-1 flex flex-col gap-4 rounded-card border p-5 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
         <div className="min-w-0 flex-1">
           <p className="text-fg-muted text-xs font-medium tabular-nums">
-            {formatSnapshotDay(older.createdAt)} →{" "}
-            {formatSnapshotDay(newer.createdAt)}
+            {formatComparisonSide(older)} → {formatComparisonSide(newer)}
           </p>
           <p className="text-fg mt-2 text-[22px] font-semibold tracking-[-0.025em] sm:text-[26px]">
             {headline}
@@ -97,6 +97,16 @@ function LatestChange({
       </div>
     </section>
   );
+}
+
+/**
+ * How a saved analysis is named: its export date and time, or the day it
+ * was saved when it predates export dates ("Saved Jun 2, 2026").
+ */
+function entryLabel(entry: HistoryEntry): string {
+  return entry.exportedAt
+    ? `Exported ${formatExportDateTime(entry.exportedAt)}`
+    : `Saved ${formatSnapshotDay(entry.createdAt)}`;
 }
 
 /** How long a deleted row takes to fold away (Collapse toggle exit + 2 frames). */
@@ -118,20 +128,18 @@ function HistoryList({
   /** Open the latest comparison as soon as it's ready (from the results). */
   openLatest: { current: boolean };
 }) {
-  const { items, status, removeSnapshot } = useHistorySnapshots();
+  const { items, status, removeSnapshot } = useHistorySnapshots(masterKey);
   const { openSnapshot, status: openStatus } = useOpenSnapshot();
   const { status: comparisonStatus, compare } = useSnapshotComparison();
   const { compare: compareLatest } = useSnapshotComparison();
   const [latest, setLatest] = useState<AnalysisComparison | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SnapshotListItem | null>(
-    null
-  );
+  const [deleteTarget, setDeleteTarget] = useState<HistoryEntry | null>(null);
   // The row folds away first, then the entry is deleted; on failure it
   // opens again. Deleting only after the fold keeps the list from jumping.
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const closeDeleteDialog = useRef<(() => void) | null>(null);
-  const confirmedDelete = useRef<SnapshotListItem | null>(null);
+  const confirmedDelete = useRef<HistoryEntry | null>(null);
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -187,7 +195,7 @@ function HistoryList({
     }
   }
 
-  function confirmDelete(item: SnapshotListItem) {
+  function confirmDelete(item: HistoryEntry) {
     confirmedDelete.current = item;
     (closeDeleteDialog.current ?? handleDeleteDialogClosed)();
   }
@@ -200,7 +208,7 @@ function HistoryList({
     if (item) void handleDelete(item);
   }
 
-  async function handleDelete(item: SnapshotListItem) {
+  async function handleDelete(item: HistoryEntry) {
     setPendingId(item.id);
     setLeavingId(item.id);
     await new Promise((resolve) => window.setTimeout(resolve, ROW_EXIT_MS));
@@ -342,7 +350,7 @@ function HistoryList({
             const isPending = pendingId === item.id && openStatus === "loading";
             const isDeleting = pendingId === item.id;
             const isSelected = selectedIds.includes(item.id);
-            const date = formatSnapshotDate(item.createdAt);
+            const date = entryLabel(item);
 
             return (
               <li key={item.id}>
@@ -367,6 +375,14 @@ function HistoryList({
                         {index === 0 && (
                           <Badge tone="brand" size="sm">
                             Latest
+                          </Badge>
+                        )}
+                        {!item.exportedAt && (
+                          <Badge size="sm">
+                            <span className="sm:hidden">Date unknown</span>
+                            <span className="hidden sm:inline">
+                              Export date unknown
+                            </span>
                           </Badge>
                         )}
                       </span>
@@ -409,9 +425,8 @@ function HistoryList({
             Delete this analysis?
           </h2>
           <p className="text-fg-muted mt-2 text-sm leading-[1.55]">
-            The analysis saved on {formatSnapshotDate(deleteTarget.createdAt)}{" "}
-            will be removed from your history for good. Your other analyses
-            stay.
+            The analysis “{entryLabel(deleteTarget)}” will be removed from your
+            history for good. Your other analyses stay.
           </p>
           <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
             <Button

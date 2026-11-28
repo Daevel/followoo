@@ -40,6 +40,46 @@ function buildAnalysis(
 }
 
 describe("compareAnalysisSnapshots", () => {
+  it("orders by export date, whatever order the exports were saved in", () => {
+    // The newer export was saved first.
+    const newerExport = {
+      createdAt: "2026-10-19T09:00:00Z",
+      analysis: buildAnalysis({
+        followersOnly: [mkUser("alice"), mkUser("bob")],
+        exportedAt: "2026-10-16T05:51:00Z",
+      }),
+    };
+    const olderExport = {
+      createdAt: "2026-10-19T09:05:00Z",
+      analysis: buildAnalysis({
+        followersOnly: [mkUser("alice")],
+        exportedAt: "2026-10-15T13:39:00Z",
+      }),
+    };
+
+    const comparison = compareAnalysisSnapshots(newerExport, olderExport);
+
+    expect(comparison.older.exportedAt).toBe("2026-10-15T13:39:00Z");
+    expect(comparison.newer.date).toBe("2026-10-16T05:51:00Z");
+    expect(usernamesOf(comparison.newFollowers.users)).toEqual(["bob"]);
+    expect(comparison.lostFollowers.count).toBe(0);
+    expect(comparison.dataOrderMismatch).toBe(false);
+  });
+
+  it("falls back to the save date when an analysis has no export date", () => {
+    const comparison = compareAnalysisSnapshots(
+      { createdAt: "2026-06-02T00:00:00Z", analysis: buildAnalysis({}) },
+      {
+        createdAt: "2026-05-01T00:00:00Z",
+        analysis: buildAnalysis({ exportedAt: "2026-07-01T00:00:00Z" }),
+      }
+    );
+
+    expect(comparison.older.exportedAt).toBeNull();
+    expect(comparison.older.date).toBe("2026-06-02T00:00:00Z");
+    expect(comparison.newer.exportedAt).toBe("2026-07-01T00:00:00Z");
+  });
+
   it("recognizes a follower who changed username by the follow timestamp", () => {
     const since = "2026-01-08T10:12:00Z";
     const older = {

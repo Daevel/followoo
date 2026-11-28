@@ -40,6 +40,8 @@ export type InstagramExportData = {
   restricted: InstagramUser[];
   closeFriends: InstagramUser[];
   hideStoriesFrom: InstagramUser[];
+  /** When Instagram created the export (ISO), read from the ZIP. */
+  exportedAt?: string;
 };
 
 // Field names are kept as they are: encrypted history snapshots store this
@@ -71,4 +73,10 @@ export type InstagramAnalysisResult = {
     followers: number;
     following: number;
   };
+  /**
+   * When Instagram created the export (ISO), read from the ZIP's file
+   * times (see exportDate.ts). Missing for analyses saved before it was
+   * recorded, or when the ZIP has no usable times.
+   */
+  exportedAt?: string;
 };

@@ -10,7 +10,7 @@ import type {
   ComparisonDiff,
 } from "@/features/relationship/services/analysisComparisonService";
 import { formatDate } from "@/lib";
-import { formatSnapshotDay } from "../utils/formatSnapshotDate";
+import { formatComparisonSide } from "../utils/formatSnapshotDate";
 import { RenamedAccounts } from "./RenamedAccounts";
 
 const VISIBLE_USERS_LIMIT = 8;
@@ -153,6 +153,11 @@ export function SnapshotComparisonView({
 }: SnapshotComparisonViewProps) {
   const [showOwnChanges, setShowOwnChanges] = useState(false);
   const { older, newer } = comparison;
+  // "exports" when Instagram's dates order both sides, else "analyses".
+  const between =
+    older.exportedAt && newer.exportedAt
+      ? "between these two exports"
+      : "between these two analyses";
   const unfollowedYou = comparison.lostFollowers.count;
 
   const followers = newer.followersCount - older.followersCount;
@@ -188,8 +193,7 @@ export function SnapshotComparisonView({
         className="border-line-subtle shadow-elev-1 rounded-card border p-5 text-start sm:p-7"
       >
         <p className="text-fg-muted text-xs font-medium tabular-nums">
-          {formatSnapshotDay(older.createdAt)} →{" "}
-          {formatSnapshotDay(newer.createdAt)}
+          {formatComparisonSide(older)} → {formatComparisonSide(newer)}
         </p>
         <p className="text-fg mt-2.5 text-[52px] leading-none font-semibold tracking-[-0.04em] tabular-nums sm:text-[64px]">
           {unfollowedYou}
@@ -200,7 +204,7 @@ export function SnapshotComparisonView({
               ? "person unfollowed you"
               : "people unfollowed you"}
           </strong>{" "}
-          between these two analyses.
+          {between}.
         </p>
         <p className="text-fg-faint mt-2.5 max-w-xl text-xs leading-relaxed">
           Also counted here: accounts that were deactivated or blocked you,
@@ -259,14 +263,14 @@ export function SnapshotComparisonView({
           diff={comparison.lostFollowers}
           countClass="text-danger"
           datePrefix="Followed you since"
-          empty="Nobody unfollowed you between these two analyses."
+          empty={`Nobody unfollowed you ${between}.`}
         />
         <DiffList
           title="New followers"
           diff={comparison.newFollowers}
           countClass="text-success"
           datePrefix="Followed you on"
-          empty="No new followers between these two analyses."
+          empty={`No new followers ${between}.`}
         />
       </div>
 

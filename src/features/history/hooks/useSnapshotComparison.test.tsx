@@ -84,11 +84,11 @@ describe("useSnapshotComparison", () => {
     const newerAnalysis = buildAnalysis({
       followersOnly: [{ username: "carol" }],
     });
-    const olderItem: SnapshotListItem = {
+    const olderItem: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "a",
       createdAt: "2026-09-01T00:00:00Z",
     };
-    const newerItem: SnapshotListItem = {
+    const newerItem: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "b",
       createdAt: "2026-10-01T00:00:00Z",
     };
@@ -142,11 +142,11 @@ describe("useSnapshotComparison", () => {
       getToken: vi.fn().mockResolvedValue("token-123"),
     });
 
-    const okItem: SnapshotListItem = {
+    const okItem: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "a",
       createdAt: "2026-09-01T00:00:00Z",
     };
-    const failingItem: SnapshotListItem = {
+    const failingItem: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "b",
       createdAt: "2026-10-01T00:00:00Z",
     };
@@ -187,11 +187,11 @@ describe("useSnapshotComparison", () => {
 
     const { result } = renderHook(() => useSnapshotComparison());
 
-    const itemA: SnapshotListItem = {
+    const itemA: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "a",
       createdAt: "2026-09-01T00:00:00Z",
     };
-    const itemB: SnapshotListItem = {
+    const itemB: Pick<SnapshotListItem, "id" | "createdAt"> = {
       id: "b",
       createdAt: "2026-10-01T00:00:00Z",
     };

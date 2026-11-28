@@ -17,6 +17,10 @@ export type ComparisonDiff = {
 
 export type SnapshotPeriodSummary = {
   createdAt: string;
+  /** When Instagram created this export (ISO), if it was recorded. */
+  exportedAt: string | null;
+  /** The date this side is ordered and labeled by: `exportedAt ?? createdAt`. */
+  date: string;
   /**
    * Latest relationship timestamp in the export (Unix seconds), i.e. how
    * recent the data itself is. `null` when the export carries no
@@ -65,7 +69,8 @@ export type AnalysisComparison = {
    * surface it as a non-blocking warning, never change which side is
    * "older"/"newer" because of it. See `compareAnalysisSnapshots`'s
    * own comment for why a single anomalous timestamp makes `dataUntil`
-   * unsafe as an ordering criterion.
+   * unsafe as an ordering criterion. Only set when at least one side has
+   * no export date: with both, the order is Instagram's own.
    */
   dataOrderMismatch: boolean;
 };
@@ -113,8 +118,12 @@ function summarize(
 ): SnapshotPeriodSummary {
   const rate = calculateFollowBackRate(snapshot.analysis);
 
+  const exportedAt = snapshot.analysis.exportedAt ?? null;
+
   return {
     createdAt: snapshot.createdAt,
+    exportedAt,
+    date: exportedAt ?? snapshot.createdAt,
     dataUntil: snapshot.dataUntil,
     followersCount: sets.followers.length,
     followingCount: sets.following.length,
@@ -226,8 +235,12 @@ export function getAnalysisDataUntil(
 }
 
 /**
- * Diffs two history snapshots. "Older" and "newer" follow `createdAt` -
- * the date the app itself saved the snapshot - and only that. It used to
+ * Diffs two history snapshots. "Older" and "newer" follow when Instagram
+ * created each export (`analysis.exportedAt`, read from the ZIP's file
+ * times), so the order no longer depends on when the user uploaded them.
+ * Analyses saved before export dates were recorded fall back to
+ * `createdAt`, the date the app saved them. Before that, the order
+ * followed `createdAt` only. It used to
  * follow the date of the data instead (`getAnalysisDataUntil`), on the
  * reasoning that an export covering up to August can be saved after one
  * covering up to October. That broke on real exports: a single
@@ -254,11 +267,16 @@ export function compareAnalysisSnapshots(
     ...snapshot,
     dataUntil: getAnalysisDataUntil(snapshot.analysis),
   }));
-  const [older, newer] = withDates.sort(
-    (x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime()
+  const orderDate = (snapshot: SnapshotForComparison) =>
+    new Date(snapshot.analysis.exportedAt ?? snapshot.createdAt).getTime();
+  const [older, newer] = withDates.sort((x, y) => orderDate(x) - orderDate(y));
+  const bothHaveExportDates = Boolean(
+    older.analysis.exportedAt && newer.analysis.exportedAt
   );
 
+  // With both export dates the order is Instagram's own: nothing to flag.
   const dataOrderMismatch =
+    !bothHaveExportDates &&
     older.dataUntil !== null &&
     newer.dataUntil !== null &&
     Math.floor(older.dataUntil / 86_400) > Math.floor(newer.dataUntil / 86_400);

@@ -6,18 +6,20 @@ import {
   listSnapshots,
   type SnapshotListItem,
 } from "../services/historyService";
+import { type HistoryEntry, toHistoryEntries } from "../services/snapshotMeta";
 
 export type HistoryListStatus = "loading" | "loaded" | "error";
 
 /**
  * Fetches and manages the list of saved history entries (v3.1.0 Task 2).
- * Only ever holds `{id, createdAt}` pairs - the encrypted blob/iv for a
- * single entry is fetched (and decrypted in memory) separately, on
- * demand, by whatever opens that entry.
+ * Holds `{id, createdAt, exportedAt}`, newest export first: each entry's
+ * small encrypted label (snapshotMeta.ts) is decrypted in memory for its
+ * export date. The full encrypted analysis for a single entry is fetched
+ * (and decrypted) separately, on demand, by whatever opens that entry.
  */
-export function useHistorySnapshots() {
+export function useHistorySnapshots(masterKey: Uint8Array<ArrayBuffer>) {
   const { getToken } = useAuth();
-  const [items, setItems] = useState<SnapshotListItem[]>([]);
+  const [items, setItems] = useState<HistoryEntry[]>([]);
   const [status, setStatus] = useState<HistoryListStatus>("loading");
 
   const refresh = useCallback(async () => {
@@ -58,13 +60,13 @@ export function useHistorySnapshots() {
         });
       }
 
-      setItems(list);
+      setItems(await toHistoryEntries(masterKey, list));
       setStatus("loaded");
     } catch (error) {
       handleAppError(error, { fallbackTitle: "Unable to load your history" });
       setStatus("error");
     }
-  }, [getToken]);
+  }, [getToken, masterKey]);
 
   useEffect(() => {
     void refresh();

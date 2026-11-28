@@ -78,14 +78,19 @@ describe("HistorySavePrompt", () => {
 
   it("saves the analysis once history is unlocked", async () => {
     useSyncKeyMock.mockReturnValue({ status: "locked" });
-    saveSnapshotMock.mockReturnValue("saving");
+    saveSnapshotMock.mockImplementation(
+      (_analysis: unknown, options?: { onSaved?: () => void }) => {
+        options?.onSaved?.();
+        return "saving";
+      }
+    );
     const { rerender } = render(<HistorySavePrompt analysis={analysis} />);
 
     useSyncKeyMock.mockReturnValue({ status: "unlocked" });
     rerender(<HistorySavePrompt analysis={analysis} />);
 
     expect(saveSnapshotMock).toHaveBeenCalledTimes(1);
-    expect(saveSnapshotMock).toHaveBeenCalledWith(analysis);
+    expect(saveSnapshotMock).toHaveBeenCalledWith(analysis, expect.anything());
     expect(toastSuccessMock).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(

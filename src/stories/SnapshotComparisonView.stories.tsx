@@ -18,6 +18,8 @@ const diff = (users: InstagramUser[], count = users.length) => ({
 const comparison: AnalysisComparison = {
   older: {
     createdAt: "2026-10-17T09:15:00Z",
+    exportedAt: "2026-10-16T21:51:00Z",
+    date: "2026-10-16T21:51:00Z",
     dataUntil: Date.parse("2026-10-16T00:00:00Z") / 1000,
     followersCount: 342,
     followingCount: 209,
@@ -27,6 +29,8 @@ const comparison: AnalysisComparison = {
   },
   newer: {
     createdAt: "2026-11-24T18:42:00Z",
+    exportedAt: "2026-11-23T18:51:00Z",
+    date: "2026-11-23T18:51:00Z",
     dataUntil: Date.parse("2026-11-23T00:00:00Z") / 1000,
     followersCount: 354,
     followingCount: 212,
@@ -90,9 +94,25 @@ export const ChangedUsername: Story = {
   },
 };
 
-/** The export saved second holds older data than the first one. */
+/**
+ * Two analyses saved before export dates were recorded: ordered by save
+ * date, and the one saved second holds older data than the first.
+ */
 export const DataOrderMismatch: Story = {
   args: {
-    comparison: { ...comparison, dataOrderMismatch: true },
+    comparison: {
+      ...comparison,
+      older: {
+        ...comparison.older,
+        exportedAt: null,
+        date: comparison.older.createdAt,
+      },
+      newer: {
+        ...comparison.newer,
+        exportedAt: null,
+        date: comparison.newer.createdAt,
+      },
+      dataOrderMismatch: true,
+    },
   },
 };

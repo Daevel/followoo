@@ -3,8 +3,13 @@ import { useCallback } from "react";
 import { AppError, ERROR_CODES, handleAppError } from "@/errors";
 import { encryptWithMasterKey } from "@/features/sync/crypto";
 import { useSyncKey } from "@/providers/SyncKeyProvider";
+import { toastService } from "@/services/toastService";
 import type { InstagramAnalysisResult } from "@/types/instagram.types";
 import { createSnapshot } from "../services/historyService";
+import {
+  encryptSnapshotMeta,
+  loadHistoryEntries,
+} from "../services/snapshotMeta";
 
 /**
  * Automatic, fire-and-forget history saving (v3.1.0 Task 2): if the user
@@ -27,12 +32,20 @@ import { createSnapshot } from "../services/historyService";
  */
 export type SnapshotSaveOutcome = "saving" | "locked" | "skipped";
 
+type SaveOptions = {
+  /** Called once the entry is actually saved (not for a duplicate). */
+  onSaved?: () => void;
+};
+
 export function useAutoSaveSnapshot() {
   const { getToken, isSignedIn } = useAuth();
   const { status, masterKey } = useSyncKey();
 
   const saveSnapshot = useCallback(
-    (analysis: InstagramAnalysisResult): SnapshotSaveOutcome => {
+    (
+      analysis: InstagramAnalysisResult,
+      options: SaveOptions = {}
+    ): SnapshotSaveOutcome => {
       if (!isSignedIn) return "skipped";
       // Activated but not unlocked this session: nothing is saved, and the
       // caller can offer "Unlock and save" (HistorySavePrompt).
@@ -62,13 +75,38 @@ export function useAutoSaveSnapshot() {
             });
           }
 
+          // The same export uploaded again is not saved twice: it would
+          // only add an entry identical to one already there.
+          // If the list can't be read, saving still goes ahead.
+          const { exportedAt } = analysis;
+          if (exportedAt) {
+            const entries = await loadHistoryEntries(token, masterKey).catch(
+              () => []
+            );
+            if (entries.some((entry) => entry.exportedAt === exportedAt)) {
+              toastService.info({
+                title: "Already in your history",
+                description:
+                  "This export was saved before, so it wasn't saved again.",
+              });
+              return;
+            }
+          }
+
           const { ciphertext, iv } = await encryptWithMasterKey(
             masterKey,
             JSON.stringify(analysis)
           );
+          const meta = await encryptSnapshotMeta(masterKey, {
+            exportedAt: exportedAt ?? null,
+          });
 
           try {
-            await createSnapshot(token, { encryptedBlob: ciphertext, iv });
+            await createSnapshot(token, {
+              encryptedBlob: ciphertext,
+              iv,
+              ...meta,
+            });
           } catch (error) {
             throw new AppError({
               code: ERROR_CODES.HISTORY_SNAPSHOT_SAVE_FAILED,
@@ -77,6 +115,7 @@ export function useAutoSaveSnapshot() {
               details: error,
             });
           }
+          options.onSaved?.();
         } catch (error) {
           handleAppError(error, {
             showToast: false,
