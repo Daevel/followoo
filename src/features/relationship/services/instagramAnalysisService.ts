@@ -73,5 +73,6 @@ export function analyzeInstagramExport(
       followers: followers.length,
       following: following.length,
     },
+    ...(data.exportedAt ? { exportedAt: data.exportedAt } : {}),
   };
 }

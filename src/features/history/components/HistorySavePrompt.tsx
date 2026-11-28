@@ -39,13 +39,16 @@ export function HistorySavePrompt({
     if (isSaved || isDismissed || status !== "unlocked") return;
 
     // Unlocked from this prompt, or elsewhere in the meantime: save now.
-    if (saveSnapshot(analysis) === "saving") {
-      setIsSaved(true);
-      toastService.success({
-        title: "Saved to your history",
-        description: "It's compared with your last analysis automatically.",
-      });
-    }
+    // The toast waits for the save itself: the same export already in
+    // History is not saved again, and says so with its own message.
+    const outcome = saveSnapshot(analysis, {
+      onSaved: () =>
+        toastService.success({
+          title: "Saved to your history",
+          description: "It's compared with your last analysis automatically.",
+        }),
+    });
+    if (outcome === "saving") setIsSaved(true);
   }, [status, isSaved, isDismissed, analysis, saveSnapshot]);
 
   // The dialog outlives the banner: after a recovery-code unlock it still

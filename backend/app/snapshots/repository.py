@@ -9,6 +9,8 @@ _SCHEMA_VERSION = 1
 class SnapshotListItem(TypedDict):
     id: str
     created_at: datetime
+    encrypted_meta: str | None
+    meta_iv: str | None
 
 
 class Snapshot(SnapshotListItem):
@@ -17,15 +19,25 @@ class Snapshot(SnapshotListItem):
     schema_version: int
 
 
-def insert_snapshot(user_id: str, encrypted_blob: str, iv: str) -> SnapshotListItem:
+def insert_snapshot(
+    user_id: str,
+    encrypted_blob: str,
+    iv: str,
+    encrypted_meta: str | None = None,
+    meta_iv: str | None = None,
+) -> SnapshotListItem:
     query = """
-        INSERT INTO analysis_snapshots (user_id, encrypted_blob, iv, schema_version)
-        VALUES (%s, %s, %s, %s)
-        RETURNING id, created_at
+        INSERT INTO analysis_snapshots
+            (user_id, encrypted_blob, iv, schema_version, encrypted_meta, meta_iv)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING id, created_at, encrypted_meta, meta_iv
     """
 
     with get_connection() as connection, connection.cursor() as cursor:
-        cursor.execute(query, (user_id, encrypted_blob, iv, _SCHEMA_VERSION))
+        cursor.execute(
+            query,
+            (user_id, encrypted_blob, iv, _SCHEMA_VERSION, encrypted_meta, meta_iv),
+        )
         row = cast(dict[str, Any], cursor.fetchone())
 
     return cast(SnapshotListItem, row)
@@ -35,7 +47,7 @@ def list_snapshots(
     user_id: str, limit: int, offset: int
 ) -> list[SnapshotListItem]:
     query = """
-        SELECT id, created_at
+        SELECT id, created_at, encrypted_meta, meta_iv
         FROM analysis_snapshots
         WHERE user_id = %s
         ORDER BY created_at DESC
@@ -51,7 +63,8 @@ def list_snapshots(
 
 def get_snapshot(user_id: str, snapshot_id: str) -> Snapshot | None:
     query = """
-        SELECT id, created_at, encrypted_blob, iv, schema_version
+        SELECT id, created_at, encrypted_meta, meta_iv, encrypted_blob, iv,
+            schema_version
         FROM analysis_snapshots
         WHERE id = %s AND user_id = %s
     """

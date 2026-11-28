@@ -8,7 +8,8 @@ import {
 import { decryptWithMasterKey } from "@/features/sync/crypto";
 import { useSyncKey } from "@/providers/SyncKeyProvider";
 import type { InstagramAnalysisResult } from "@/types/instagram.types";
-import { getSnapshot, listSnapshots } from "../services/historyService";
+import { getSnapshot } from "../services/historyService";
+import { entryDate, loadHistoryEntries } from "../services/snapshotMeta";
 
 export type SinceLastAnalysis =
   | { status: "idle" | "loading" | "none" | "error" }
@@ -25,10 +26,12 @@ const MAX_ENTRIES_TO_CHECK = 5;
  * blocks the results: a failure is reported without a toast and the
  * page simply shows no comparison.
  *
- * The fresh analysis is saved in the background at the same time, so the
- * newest entry may already be this very analysis: entries whose plaintext
- * equals it are skipped (the same export analyzed twice is skipped too,
- * which compares against the last *different* one).
+ * "Last" means the newest saved export that is older than this one, by
+ * export date (snapshotMeta.ts), so uploading an older export never
+ * compares it as if it were newer. The fresh analysis is saved in the
+ * background at the same time: entries with the same export date, or
+ * whose plaintext equals it, are this very export and are skipped.
+ * Entries saved before export dates were recorded count by save date.
  */
 export function useSinceLastAnalysis(
   analysis: InstagramAnalysisResult,
@@ -56,10 +59,14 @@ export function useSinceLastAnalysis(
       }
 
       const current = JSON.stringify(analysis);
-      const entries = (await listSnapshots(token)).slice(
-        0,
-        MAX_ENTRIES_TO_CHECK
-      );
+      const { exportedAt } = analysis;
+      const currentTime = new Date(
+        exportedAt ?? new Date().toISOString()
+      ).getTime();
+      const entries = (await loadHistoryEntries(token, key))
+        .filter((entry) => !exportedAt || entry.exportedAt !== exportedAt)
+        .filter((entry) => new Date(entryDate(entry)).getTime() < currentTime)
+        .slice(0, MAX_ENTRIES_TO_CHECK);
 
       for (const entry of entries) {
         const snapshot = await getSnapshot(token, entry.id);

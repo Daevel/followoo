@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
 import { RenamedAccounts } from "@/features/history/components/RenamedAccounts";
-import { formatSnapshotDay } from "@/features/history/utils/formatSnapshotDate";
+import { formatComparisonSide } from "@/features/history/utils/formatSnapshotDate";
 import type { AnalysisComparison } from "@/features/relationship/services/analysisComparisonService";
 
 const AVATARS = 3;
@@ -43,7 +43,7 @@ export function SinceLastAnalysis({
             aria-hidden="true"
             className="bg-brand-fg size-2 rounded-full"
           />
-          Since your last analysis · {formatSnapshotDay(older.createdAt)}
+          Since your last analysis · {formatComparisonSide(older)}
         </p>
         <p className="text-fg mt-2 text-[22px] font-semibold tracking-[-0.025em] sm:text-2xl">
           {headline}

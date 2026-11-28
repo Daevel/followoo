@@ -28,14 +28,17 @@ if (typeof FileReader === "undefined") {
 
 // Builds an in-memory ZIP File from a map of zip-relative path -> JSON
 // content, mirroring the shape of a real Instagram export archive.
+// `date` is the file time written into every entry (JSZip stores its
+// UTC fields as the ZIP's wall clock, like Instagram's own exports).
 export async function buildInstagramExportZipFile(
   entries: Record<string, unknown>,
-  fileName = "instagram-export.zip"
+  fileName = "instagram-export.zip",
+  date?: Date
 ): Promise<File> {
   const zip = new JSZip();
 
   for (const [path, content] of Object.entries(entries)) {
-    zip.file(path, JSON.stringify(content));
+    zip.file(path, JSON.stringify(content), date ? { date } : undefined);
   }
 
   const blob = await zip.generateAsync({ type: "blob" });

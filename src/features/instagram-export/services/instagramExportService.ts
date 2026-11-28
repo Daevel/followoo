@@ -15,6 +15,7 @@ import {
   isRecentlyUnfollowedFile,
   isRestrictedFile,
 } from "../utils/instagramUtils";
+import { resolveExportedAt } from "./exportDate";
 
 function safeJsonParse(content: string): unknown | null {
   try {
@@ -61,6 +62,8 @@ export async function parseInstagramExport(
     const zip = await JSZip.loadAsync(file);
     const result = createEmptyInstagramExportData();
     const paths = Object.keys(zip.files);
+    // When Instagram wrote the followers/following files: the export date.
+    const relationshipFileTimes: Date[] = [];
 
     for (const path of paths) {
       const entry = zip.files[path];
@@ -71,6 +74,10 @@ export async function parseInstagramExport(
       const json = safeJsonParse(content);
 
       if (json === null) continue;
+
+      if (isFollowersFile(path) || isFollowingFile(path)) {
+        relationshipFileTimes.push(entry.date);
+      }
 
       if (isFollowersFile(path)) {
         result.followers.push(...parseFollowers(json));
@@ -162,7 +169,11 @@ export async function parseInstagramExport(
       });
     }
 
-    return result;
+    const exportedAt = resolveExportedAt(relationshipFileTimes, [
+      ...result.followers,
+      ...result.following,
+    ]);
+    return exportedAt ? { ...result, exportedAt } : result;
   } catch (error) {
     if (error instanceof AppError) {
       throw error;

@@ -18,6 +18,7 @@ import { SortSelect } from "@/components/ui/SortSelect";
 import { UserListItem } from "@/components/ui/UserListItem";
 import { HistorySavePrompt } from "@/features/history/components/HistorySavePrompt";
 import { useSinceLastAnalysis } from "@/features/history/hooks/useSinceLastAnalysis";
+import { formatExportDateSentence } from "@/features/history/utils/formatSnapshotDate";
 import type { RelationshipGroupCounts } from "@/features/relationship/constants/relationshipGroups";
 import { calculateFollowBackRate } from "@/features/relationship/services/followBackRateService";
 import {
@@ -321,8 +322,10 @@ export function ResultsExperience({
                 Your results
               </h1>
               <p className="text-fg-muted text-sm tabular-nums">
-                {followersTotal} followers · {followingTotal} following ·
-                analyzed on your device
+                {followersTotal} followers · {followingTotal} following ·{" "}
+                {analysis.exportedAt
+                  ? `export created ${formatExportDateSentence(analysis.exportedAt)}`
+                  : "analyzed on your device"}
               </p>
             </header>
 
