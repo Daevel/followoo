@@ -21,11 +21,44 @@ export function HeroSection({ ctaRef }: HeroSectionProps) {
   return (
     <section
       data-section="hero"
-      className="overflow-x-clip pt-12 pb-20 md:pt-20 md:pb-24"
+      className="relative isolate overflow-clip pt-12 pb-20 md:pt-20 md:pb-24"
     >
+      {/* Wide screens: the orbits turn behind the preview. They sit in their
+          own layer, laid out on the same grid so they share the preview's
+          center, because the preview's entrance and parallax transforms
+          would otherwise trap them above the fade bands. The orbits are
+          bigger than the hero: the two bands fade them out before the navbar
+          and before the section's bottom edge, so no ring meets a hard line. */}
+      <div
+        aria-hidden="true"
+        data-animate="hero-visual"
+        className="pointer-events-none absolute inset-0 z-0 hidden pt-20 pb-24 lg:block"
+      >
+        <Container
+          size="app"
+          className="grid h-full grid-cols-[minmax(0,1fr)_520px] items-center gap-14"
+        >
+          <div className="relative col-start-2">
+            <Orbits
+              size={760}
+              dotScale={0.55}
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-85"
+            />
+          </div>
+        </Container>
+      </div>
+      <div
+        aria-hidden="true"
+        className="from-surface-0 pointer-events-none absolute inset-x-0 top-0 z-[1] hidden h-32 bg-linear-to-b to-transparent lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="from-surface-0 pointer-events-none absolute inset-x-0 bottom-0 z-[1] hidden h-32 bg-linear-to-t to-transparent lg:block"
+      />
+
       <Container
         size="app"
-        className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_520px] lg:gap-14"
+        className="relative z-[2] grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_520px] lg:gap-14"
       >
         <div className="flex min-w-0 flex-col items-start text-start">
           <div data-animate="hero-trust">
@@ -108,15 +141,9 @@ export function HeroSection({ ctaRef }: HeroSectionProps) {
           </ul>
         </div>
 
-        {/* The mascot waves from the window's corner; on wide screens the
-            orbits turn behind it. Phones get a small, still-standing mascot
-            peeking from behind the window and no orbits. */}
+        {/* The mascot floats on the window's corner. Phones get a small
+            mascot peeking from behind the window and no orbits. */}
         <div data-animate="hero-visual" className="relative min-w-0">
-          <Orbits
-            size={760}
-            dotScale={0.55}
-            className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 opacity-85 lg:block"
-          />
           <Mascot
             pose="happy"
             size={56}
@@ -126,7 +153,7 @@ export function HeroSection({ ctaRef }: HeroSectionProps) {
             <ProductPreview />
           </div>
           <Mascot
-            pose="wave"
+            pose="happy"
             size={112}
             className="absolute -top-21 -right-6.5 hidden lg:block"
           />

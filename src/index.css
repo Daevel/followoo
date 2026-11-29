@@ -189,8 +189,8 @@
   --clerk-font-family-buttons: var(--font-inter);
 }
 
-/* Mascot (src/components/ui/Mascot.tsx): it floats gently, blinks every
-   few seconds and waves. Orbits (Orbits.tsx) turn forever; each ring sets its
+/* Mascot (src/components/ui/Mascot.tsx): it floats gently and blinks every
+   few seconds. Orbits (Orbits.tsx) turn forever; each ring sets its
    own duration and direction inline. */
 .mascot-animated .mascot-body {
   transform-box: fill-box;
@@ -206,11 +206,6 @@
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation: mascot-blink 4.2s infinite;
-}
-.mascot-animated .mascot-wave {
-  transform-box: fill-box;
-  transform-origin: 80% 90%;
-  animation: mascot-wave 1.6s ease-in-out infinite;
 }
 .mascot-animated .mascot-float {
   animation: mascot-float 2.4s ease-in-out infinite;
@@ -239,11 +234,6 @@
   }
   94% {
     transform: scaleY(0.1);
-  }
-}
-@keyframes mascot-wave {
-  50% {
-    transform: rotate(-22deg);
   }
 }
 @keyframes mascot-float {

@@ -3,7 +3,6 @@ import { type ReactNode, useId } from "react";
 import { LOGO_BODY } from "./logoShape";
 
 export type MascotPose =
-  | "wave"
   | "happy"
   | "think"
   | "cheer"
@@ -17,7 +16,7 @@ type MascotProps = {
   pose?: MascotPose;
   /** Width and height in px. */
   size?: number;
-  /** Floating, blinking and waving. Off for static uses. */
+  /** Floating and blinking. Off for static uses. */
   animated?: boolean;
   className?: string;
   /** Position when nested inside another SVG. */
@@ -158,19 +157,6 @@ function Eyes({ children }: { children: ReactNode }) {
 }
 
 const faces: Record<MascotPose, () => ReactNode> = {
-  wave: () => (
-    <>
-      <Eyes>
-        <Pill at={L} />
-        <Pill at={R} />
-      </Eyes>
-      <Blush />
-      <Smile w={14} d={8} />
-      <g className="mascot-wave">
-        <Arm side="left" rot={-35} y={58} />
-      </g>
-    </>
-  ),
   happy: () => (
     <>
       <Eyes>
@@ -320,7 +306,6 @@ const faces: Record<MascotPose, () => ReactNode> = {
         fill="none"
         strokeLinecap="round"
       />
-      <Arm side="left" rot={-20} y={60} />
       <text
         x={94}
         y={26}
