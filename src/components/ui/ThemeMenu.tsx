@@ -112,9 +112,12 @@ export function ThemeSwitch() {
   const { preference, setPreference } = useTheme();
 
   return (
-    <fieldset className="m-0 flex min-w-0 items-center justify-between gap-3 border-0 px-2 py-0">
+    <fieldset className="m-0 flex min-w-0 items-center justify-between gap-3 border-0 py-0 ps-3 pe-0">
       <legend className="sr-only">Theme</legend>
-      <span aria-hidden="true" className="text-fg-muted text-sm">
+      <span
+        aria-hidden="true"
+        className="text-fg-muted text-[15px] font-medium"
+      >
         Theme
       </span>
       <div className="border-line-subtle bg-surface-1 inline-flex gap-0.5 rounded-xl border p-[3px]">

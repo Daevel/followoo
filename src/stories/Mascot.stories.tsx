@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Mascot, type MascotPose } from "../components/ui/Mascot";
 
 const poses: { pose: MascotPose; use: string }[] = [
-  { pose: "wave", use: "Home: saluta dall'angolo della finestra" },
-  { pose: "happy", use: "Default; home su telefono" },
+  { pose: "happy", use: "Default; home, dall'angolo della finestra" },
   { pose: "think", use: "Caricamento, al centro delle orbite" },
   { pose: "cheer", use: "Risultati: follow-back rate alto" },
   { pose: "curious", use: "Risultati: follow-back rate medio o basso" },
@@ -26,7 +25,7 @@ const meta: Meta<typeof Mascot> = {
     size: { control: { type: "number" }, description: "Lato in px" },
     animated: {
       control: "boolean",
-      description: "Galleggia, sbatte le palpebre e saluta",
+      description: "Galleggia e sbatte le palpebre",
     },
   },
   args: { pose: "happy", size: 120, animated: true },

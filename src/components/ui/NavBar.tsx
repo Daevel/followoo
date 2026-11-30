@@ -18,19 +18,26 @@ const navLinks = [
 
 const historyLink = { to: "/history", label: "History" };
 
+// Clerk's avatar defaults to 28px; 32px matches the other navbar controls.
+const userButtonAppearance = { elements: { avatarBox: "size-8" } };
+
+/** Desktop: "Sign in" reads as one more nav link; signed in, the avatar. */
 function NavAuthEntry() {
   return (
     <Show
       when="signed-in"
       fallback={
         <SignInButton mode="modal">
-          <Button variant="ghost" size="sm">
+          <button
+            type="button"
+            className={clsx(navLinkClass(false, "desktop"), "cursor-pointer")}
+          >
             Sign in
-          </Button>
+          </button>
         </SignInButton>
       }
     >
-      <UserButton />
+      <UserButton appearance={userButtonAppearance} />
     </Show>
   );
 }
@@ -129,9 +136,11 @@ export function NavBar({ sticky = false }: NavBarProps) {
             </div>
           </div>
 
+          {/* Same rhythm as the links on the left (gap-1), then a thin
+              divider between navigation and the account. */}
           <div
             id="navbar-right"
-            className="hidden shrink-0 flex-row items-center gap-3 lg:flex"
+            className="hidden shrink-0 flex-row items-center gap-1 lg:flex"
           >
             <Link
               to="/updates"
@@ -141,6 +150,7 @@ export function NavBar({ sticky = false }: NavBarProps) {
               Updates
             </Link>
             <ThemeMenu />
+            <span aria-hidden="true" className="bg-line-strong mx-2 h-5 w-px" />
             <NavAuthEntry />
           </div>
 
@@ -155,17 +165,23 @@ export function NavBar({ sticky = false }: NavBarProps) {
             </span>
           </Link>
 
-          <FabIcon
-            icon={isMenuOpen ? "close" : "menu"}
-            variant="ghost"
-            className="lg:hidden"
-            aria-label={
-              isMenuOpen ? "Close navigation menu" : "Open navigation menu"
-            }
-            aria-expanded={isMenuOpen}
-            aria-controls="mobile-navigation"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-          />
+          {/* Phones and tablets: signed in, the avatar sits next to the menu
+              button, so the account is one tap away. */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <Show when="signed-in">
+              <UserButton appearance={userButtonAppearance} />
+            </Show>
+            <FabIcon
+              icon={isMenuOpen ? "close" : "menu"}
+              variant="ghost"
+              aria-label={
+                isMenuOpen ? "Close navigation menu" : "Open navigation menu"
+              }
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+            />
+          </div>
 
           <div
             id="mobile-navigation"
@@ -191,9 +207,15 @@ export function NavBar({ sticky = false }: NavBarProps) {
               <div className="border-line-subtle mt-1.5 border-t pt-2.5 pb-1">
                 <ThemeSwitch />
               </div>
-              <div className="border-line-subtle mt-1.5 border-t px-1 pt-2.5 pb-1">
-                <NavAuthEntry />
-              </div>
+              <Show when="signed-out">
+                <div className="border-line-subtle mt-1.5 border-t px-1 pt-3 pb-1">
+                  <SignInButton mode="modal">
+                    <Button variant="secondary" className="w-full">
+                      Sign in
+                    </Button>
+                  </SignInButton>
+                </div>
+              </Show>
             </div>
           </div>
         </nav>
