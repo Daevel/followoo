@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { Icon } from "@/components/ui/Icon";
 import { useSyncKey } from "@/providers/SyncKeyProvider";
 import { toastService } from "@/services/toastService";
@@ -14,6 +15,8 @@ const SyncUnlockWizard = lazy(() =>
 
 type HistorySavePromptProps = {
   analysis: InstagramAnalysisResult;
+  /** On the banner's wrapper, e.g. spacing that should fold with it. */
+  className?: string;
 };
 
 /**
@@ -22,7 +25,10 @@ type HistorySavePromptProps = {
  * the results are already on screen. "Unlock and save" opens the unlock
  * dialog and saves this analysis as soon as history is unlocked.
  */
-export function HistorySavePrompt({ analysis }: HistorySavePromptProps) {
+export function HistorySavePrompt({
+  analysis,
+  className,
+}: HistorySavePromptProps) {
   const { status } = useSyncKey();
   const { saveSnapshot } = useAutoSaveSnapshot();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -33,13 +39,16 @@ export function HistorySavePrompt({ analysis }: HistorySavePromptProps) {
     if (isSaved || isDismissed || status !== "unlocked") return;
 
     // Unlocked from this prompt, or elsewhere in the meantime: save now.
-    if (saveSnapshot(analysis) === "saving") {
-      setIsSaved(true);
-      toastService.success({
-        title: "Saved to your history",
-        description: "You can compare this analysis from the History page.",
-      });
-    }
+    // The toast waits for the save itself: the same export already in
+    // History is not saved again, and says so with its own message.
+    const outcome = saveSnapshot(analysis, {
+      onSaved: () =>
+        toastService.success({
+          title: "Saved to your history",
+          description: "It's compared with your last analysis automatically.",
+        }),
+    });
+    if (outcome === "saving") setIsSaved(true);
   }, [status, isSaved, isDismissed, analysis, saveSnapshot]);
 
   // The dialog outlives the banner: after a recovery-code unlock it still
@@ -48,7 +57,12 @@ export function HistorySavePrompt({ analysis }: HistorySavePromptProps) {
 
   return (
     <>
-      {isBannerVisible && (
+      <Collapse
+        open={isBannerVisible}
+        motion="entrance"
+        unmountOnClose
+        className={className}
+      >
         <section
           aria-label="History"
           className="border-line-subtle bg-surface-1 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border px-4 py-3.5"
@@ -87,7 +101,7 @@ export function HistorySavePrompt({ analysis }: HistorySavePromptProps) {
             </Button>
           </div>
         </section>
-      )}
+      </Collapse>
 
       {isDialogOpen && (
         <Suspense fallback={null}>

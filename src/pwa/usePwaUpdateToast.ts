@@ -2,8 +2,14 @@ import { registerSW } from "virtual:pwa-register";
 import { useEffect } from "react";
 import { toastService } from "@/services/toastService";
 
+// Register once per page: Strict Mode runs effects twice in development,
+// which registered twice and showed every toast twice.
+let isRegistered = false;
+
 export function usePwaUpdateToast() {
   useEffect(() => {
+    if (isRegistered) return;
+    isRegistered = true;
     const updateServiceWorker = registerSW({
       onNeedRefresh() {
         toastService.info({

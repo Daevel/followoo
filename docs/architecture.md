@@ -15,13 +15,13 @@ The privacy boundary is the point of the picture: the Instagram export ZIP is pa
 ```mermaid
 flowchart TB
     subgraph Browser["Browser - client-side, privacy-first core"]
-        SPA["React 19 + Vite 7 SPA<br/>routes: / /get-started /instructions-to-start<br/>/results /history /updates /support /privacy-and-policy /terms-and-conditions"]
+        SPA["React 19 + Vite 7 SPA<br/>routes: / /get-started /instructions-to-start<br/>/results /history /updates /support /privacy-and-policy /terms-and-conditions<br/>* (any other path): NotFound"]
         Parse["Instagram export parsing - JSZip<br/>(src/features/instagram-export)<br/>never leaves the device"]
-        Analysis["Relationship analysis<br/>followers, following, mutuals, unfollowers, blocked, personas<br/>(src/features/relationship)"]
+        Analysis["Relationship analysis<br/>mutual, don't follow you back, you don't follow back,<br/>follow-back rate, other lists, relationship facts<br/>(src/features/relationship)"]
         Gate["useFreeAnalysisGate<br/>localStorage followoo_free_analysis_used"]
         SyncProvider["SyncKeyProvider<br/>checking / inactive / locked / unlocked / unavailable"]
         Crypto["WebCrypto (src/features/sync/crypto)<br/>master key, wrap with passphrase + recovery code,<br/>encrypt / decrypt snapshots"]
-        History["History (src/features/history)<br/>useAutoSaveSnapshot, useHistorySnapshots, useOpenSnapshot"]
+        History["History (src/features/history)<br/>useAutoSaveSnapshot, useHistorySnapshots, useOpenSnapshot,<br/>useSinceLastAnalysis (results vs last saved, in memory)"]
         ClerkSDK["@clerk/react<br/>Google OAuth + email/password"]
         PostHogJS["posthog-js<br/>useFeatureFlag, usePostHogIdentity"]
         SentryJS["@sentry/react<br/>scrubSentryEvent (src/errors/sentryInit.ts)"]
@@ -30,7 +30,7 @@ flowchart TB
 
     subgraph Vercel["Vercel"]
         Hosting["Static hosting + CDN<br/>production = main, preview = preview branch"]
-        Prerender["Prerendered public pages for SEO<br/>(scripts/prerender-static.mjs)"]
+        Prerender["Prerendered public pages for SEO<br/>+ 404.html for unknown paths<br/>(scripts/prerender-static.mjs)"]
         PWA["PWA manifest + service worker<br/>(vite-plugin-pwa)"]
     end
 
@@ -51,7 +51,7 @@ flowchart TB
     end
 
     subgraph Neon["Neon Postgres (followoo-database)"]
-        Tables["tables: updates, users, subscriptions, usage_events,<br/>sync_keys (wrapped keys only),<br/>analysis_snapshots (ciphertext + iv only)"]
+        Tables["tables: updates, users, subscriptions, usage_events,<br/>sync_keys (wrapped keys only),<br/>analysis_snapshots (ciphertext + iv,<br/>encrypted export-date label)"]
         MainDB["main branch - production"]
         PreviewDB["preview-backend branch - staging"]
     end

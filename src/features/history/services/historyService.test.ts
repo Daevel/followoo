@@ -70,8 +70,18 @@ describe("listSnapshots", () => {
     const items = await listSnapshots("token-123");
 
     expect(items).toEqual([
-      { id: "1", createdAt: "2026-10-01T00:00:00Z" },
-      { id: "2", createdAt: "2026-10-02T00:00:00Z" },
+      {
+        id: "1",
+        createdAt: "2026-10-01T00:00:00Z",
+        encryptedMeta: null,
+        metaIv: null,
+      },
+      {
+        id: "2",
+        createdAt: "2026-10-02T00:00:00Z",
+        encryptedMeta: null,
+        metaIv: null,
+      },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.test/snapshots",
@@ -125,6 +135,8 @@ describe("getSnapshot", () => {
     expect(snapshot).toEqual({
       id: "1",
       createdAt: "2026-10-01T00:00:00Z",
+      encryptedMeta: null,
+      metaIv: null,
       encryptedBlob: "ciphertext",
       iv: "iv-value",
     });

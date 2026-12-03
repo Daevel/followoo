@@ -3,6 +3,12 @@ import { getApiUrl } from "@/lib/api";
 export type SnapshotListItem = {
   id: string;
   createdAt: string;
+  /**
+   * Small client-encrypted label (see snapshotMeta.ts): today only the
+   * export date. `null` for entries saved before it existed.
+   */
+  encryptedMeta: string | null;
+  metaIv: string | null;
 };
 
 export type SnapshotDetail = SnapshotListItem & {
@@ -13,20 +19,37 @@ export type SnapshotDetail = SnapshotListItem & {
 type SnapshotListItemApiResponse = {
   id: string;
   created_at: string;
+  encrypted_meta?: string | null;
+  meta_iv?: string | null;
 };
+
+function toListItem(item: SnapshotListItemApiResponse): SnapshotListItem {
+  return {
+    id: item.id,
+    createdAt: item.created_at,
+    encryptedMeta: item.encrypted_meta ?? null,
+    metaIv: item.meta_iv ?? null,
+  };
+}
 
 type SnapshotDetailApiResponse = SnapshotListItemApiResponse & {
   encrypted_blob: string;
   iv: string;
 };
 
-// Every field below is already client-side ciphertext (`encryptedBlob`)
-// or non-secret decryption metadata (`iv`, `createdAt`) - this module
-// must never accept or return a plaintext InstagramAnalysisResult.
+// Every field below is already client-side ciphertext (`encryptedBlob`,
+// `encryptedMeta`) or non-secret decryption metadata (`iv`, `metaIv`,
+// `createdAt`) - this module must never accept or return a plaintext
+// InstagramAnalysisResult or export date.
 
 export async function createSnapshot(
   token: string,
-  payload: { encryptedBlob: string; iv: string }
+  payload: {
+    encryptedBlob: string;
+    iv: string;
+    encryptedMeta?: string;
+    metaIv?: string;
+  }
 ): Promise<void> {
   const response = await fetch(getApiUrl("/snapshots"), {
     method: "POST",
@@ -37,6 +60,9 @@ export async function createSnapshot(
     body: JSON.stringify({
       encrypted_blob: payload.encryptedBlob,
       iv: payload.iv,
+      ...(payload.encryptedMeta && payload.metaIv
+        ? { encrypted_meta: payload.encryptedMeta, meta_iv: payload.metaIv }
+        : {}),
     }),
   });
 
@@ -76,7 +102,7 @@ export async function listSnapshots(
 
   const payload = (await response.json()) as SnapshotListItemApiResponse[];
 
-  return payload.map((item) => ({ id: item.id, createdAt: item.created_at }));
+  return payload.map(toListItem);
 }
 
 export async function getSnapshot(
@@ -96,8 +122,7 @@ export async function getSnapshot(
   const payload = (await response.json()) as SnapshotDetailApiResponse;
 
   return {
-    id: payload.id,
-    createdAt: payload.created_at,
+    ...toListItem(payload),
     encryptedBlob: payload.encrypted_blob,
     iv: payload.iv,
   };

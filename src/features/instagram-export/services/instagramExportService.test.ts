@@ -92,6 +92,18 @@ describe("parseInstagramExport", () => {
     expect(Object.keys(legacyResult)).toEqual(Object.keys(labelValuesResult));
   });
 
+  it("reads when Instagram created the export from the ZIP's file times", async () => {
+    const file = await buildInstagramExportZipFile(
+      labelValuesExportFiles,
+      "instagram-export.zip",
+      new Date(Date.UTC(2026, 10, 23, 10, 51, 46))
+    );
+    const result = await parseInstagramExport(file);
+
+    // 10:51:46 Pacific standard time.
+    expect(result.exportedAt).toBe("2026-11-23T18:51:46.000Z");
+  });
+
   it("ignores unrelated JSON files and ignores non-JSON entries", async () => {
     const file = await buildInstagramExportZipFile({
       ...legacyStringListExportFiles,

@@ -12,7 +12,7 @@ Followoo is a privacy-focused React + Vite web app for analyzing Instagram relat
 The core promise is simple:
 
 ```txt
-Understand who follows you, who you follow, who does not follow you back, who recently unfollowed you, and related relationship statistics without logging in or sending data to a server.
+Understand who follows you, who you follow, who does not follow you back, and your follow-back rate, without sending your export to a server. Who exactly unfollowed you comes from comparing two exports (encrypted History), never from a single export.
 ```
 
 Followoo is independent and is not affiliated with Instagram or Meta.
@@ -68,16 +68,20 @@ Core relationships:
 - Mutual: the user follows an account and that account follows the user back.
 - Followers only: an account follows the user, but the user does not follow it back.
 - Following-only / not following back: the user follows an account, but that account does not follow the user. This is not an unfollow event.
-- Recent unfollowers: accounts reported by Instagram export as recently unfollowed.
+- "You unfollowed" (`recentUnfollowers`, legacy name): accounts the user recently stopped following, from `recently_unfollowed_profiles.json` (key `relationships_unfollowed_users`). It is NOT a list of people who unfollowed the user: never present it as such, and never feed it into scores (verified 2026-11-25 against a real export).
+- Who unfollowed the user: only a comparison of two exports can tell (History). From one export, "Don't follow you back" mixes people who unfollowed the user with people who never followed them.
+- Follow-back rate: Mutual ÷ (Mutual + Don't follow you back). Balanced ≥ 70%, Room to improve 40–69%, Mostly one-way < 40% (`followBackRateService`).
 - Blocked, restricted, close friends, hidden stories: direct lists from supported Instagram export files.
-- History comparisons (`compareAnalysisSnapshots`): "before" and "after" follow the date of the data in each export (latest relationship timestamp, `getAnalysisDataUntil`), never the date the snapshot was saved - an export ending in August can be saved after one ending in October. `createdAt` is only the fallback when an export has no timestamps.
+- Export date: Instagram's JSON has none, but every file in the ZIP carries the time Instagram wrote it, in Pacific time with no zone (verified on real exports: a 12:33 UTC follow sits in a file stamped 10:51). `parseInstagramExport` reads the followers/following file times, `exportDate.ts` converts them from America/Los_Angeles and never returns a date earlier than the newest follow; the result is `analysis.exportedAt` (ISO, optional). It is saved twice, both encrypted: inside the analysis, and in the entry's small label (`snapshotMeta.ts`, `encrypted_meta`), so the list can order and show export dates without downloading every analysis. The server still sees only the save date in clear.
+- History ordering: everything (list, "Latest change", comparisons, the results card) follows `exportedAt ?? createdAt`, so the upload order never matters. `compareAnalysisSnapshots` orders by it; entries saved before export dates were recorded fall back to the save date, show "Export date unknown", and only then can `dataOrderMismatch` (data dates disagreeing with the order) show its note. Ordering by the date of the data (`getAnalysisDataUntil`) stays off: one late timestamp flipped every category. The same export uploaded twice (same `exportedAt`) is not saved again: `useAutoSaveSnapshot` checks the decrypted labels first and shows "Already in your history". Dates in History are always export date and time ("Exported Oct 15, 2026 · 10:51 PM"); the save date only appears for those older entries.
+- How History presents a comparison: answer first. "Unfollowed you" is `lostFollowers` (followers in the older snapshot missing from the newer), always with the caveat that it also holds deactivated and blocking accounts. Renamed accounts are not in it: the export has no account id, but a follow keeps its timestamp (to the second) across a rename, so a lost and a gained entry with the same unique timestamp are paired as `renamedFollowers`/`renamedFollowing` counting neither as lost nor as new. They show as a small tag, "N changed username" (`RenamedAccounts`), under the answer of the History comparison and of the results card; it opens in place, not as a popover, with the new name (linked) and "Previously @old". Visual cleanliness on phones comes first: no per-row badge, no extra card. Then the change in followers, following, follow-back rate (same formula as the results page) and don't follow you back. Row dates are labelled ("Followed you since", "Followed you on"), never bare. The user's own follows/unfollows are secondary. History opens on "Latest change", the two newest snapshots compared automatically; picking other dates is secondary. History dates are always en-US. After a fresh analysis of the user's own export (not the demo, signed in), the results page compares it with the newest saved export older than this one, skipping this same export (`useSinceLastAnalysis`, decrypted in memory, only while History is unlocked, failing quietly) and shows "Since your last analysis" under the answer; its button opens History on that comparison (`/history?open=latest`). `ComparisonNote` only shows when there is nothing to compare yet, and its promise ("compared automatically, nothing extra to do") must stay true.
 
 Initial relationship vocabulary, where X is the current user's profile and Y is another profile:
 
 - `MUTUAL`: X follows Y and Y follows X.
 - `FOLLOWERS`: Y follows X, but X does not follow Y.
 - `UNFOLLOWERS`: X follows Y, but Y does not follow X.
-- `RECENT_UNFOLLOWERS`: direct list from `recently_unfollowed_profiles.json`.
+- `RECENT_UNFOLLOWERS`: direct list from `recently_unfollowed_profiles.json` = accounts X recently unfollowed.
 - `BLOCKED`: direct list from `blocked_profiles.json`.
 
 Avoid changing these semantics during refactors unless the user explicitly asks for product behavior changes.
@@ -104,7 +108,7 @@ Avoid changing these semantics during refactors unless the user explicitly asks 
 - `src/AppRoutes.tsx` lazy-loads route pages for client bundle splitting, while `src/AppRoutesPrerender.tsx` imports route pages statically for SEO prerender output.
 - `src/AppRouteTree.tsx` owns the shared route definitions used by both client and prerender route wrappers.
 - `src/entry-prerender.tsx` and `scripts/prerender-static.mjs` generate static HTML for public SEO routes after the Vite client and SSR builds.
-- Vercel should serve prerendered public SEO routes from the generated static files; only SPA-only routes such as `/results` should rewrite to `/index.html`.
+- Vercel should serve prerendered public SEO routes from the generated static files; only SPA-only routes such as `/results` and `/history` should rewrite to `/index.html`. Any other path gets the prerendered `dist/404.html` (the `NotFound` page) with a 404 status.
 - PWA service worker registration, update prompts, and manifest injection are handled by `vite-plugin-pwa`; do not add a manual `public/sw.js` or manual `/manifest.json` link.
 - PWA install and update prompts use the global toast system via `src/features/pwa-install/hooks/usePwaInstallPrompt.ts` and `src/pwa/usePwaUpdateToast.ts`.
 - The viewport uses `viewport-fit=cover` with the iOS `black-translucent` status bar, so in the installed app the page extends under the notch/Dynamic Island and home indicator: anything pinned to a screen edge (header, `ScreenMount` toasts, future bottom bars) must offset itself with `env(safe-area-inset-*)`. Manifest `background_color`/`theme_color` and `<meta name="theme-color">` match `surface-0` (`#0b0d17`, which `color-bg` now aliases); change them together with that token.
@@ -131,7 +135,7 @@ Avoid changing these semantics during refactors unless the user explicitly asks 
 - Be direct and reassuring about local processing.
 - Do not imply official Instagram or Meta affiliation.
 - Do not overpromise exact unfollow timing beyond what the export data supports.
-- Prefer clear user terms like `followers`, `following`, `not following you back`, `recent unfollowers`, and `blocked users`.
+- User-facing group names come only from `RELATIONSHIP_GROUPS`: `Mutual`, `Don't follow you back`, `You don't follow back`. `Followers` and `Following` only ever mean the two totals. Other lists: `You unfollowed`, `Blocked`, `Restricted`, `Close Friends`, `Hidden from your stories`, `Requests you sent`.
 
 ## Useful Commands
 

@@ -184,7 +184,7 @@ Likely Followoo feature boundaries:
 ```txt
 features/instagram-export  -> ZIP parsing, export file recognition, parser orchestration
 features/results           -> relationship result UI, tabs, filters, sorting, pagination
-features/relationship      -> relationship analysis, health, persona, engagement insights
+features/relationship      -> relationship analysis, follow-back rate, relationship facts
 features/landing           -> homepage sections and landing-only behavior
 features/upload            -> upload flow UI and hooks when it grows beyond a thin page
 features/instructions      -> instruction page sections and instruction-step data
@@ -209,7 +209,7 @@ UI component rules:
 - Components in `components/ui` must be reusable and mostly presentational.
 - They may know visual design language, accessibility behavior, and interaction patterns.
 - They should not own Instagram export parsing or relationship analysis logic.
-- They should not encode product-specific concepts such as relationship health, user personas, Instagram network tabs, or landing-page content unless deliberately treated as reusable app-level UI.
+- They should not encode product-specific concepts such as the follow-back rate, relationship facts, Instagram network tabs, or landing-page content unless deliberately treated as reusable app-level UI.
 - If a component is only meaningful for one feature, keep it inside that feature.
 - Keep Storybook stories close to existing project convention in `src/stories` unless a Storybook refactor is explicitly requested.
 
@@ -233,12 +233,11 @@ Feature-specific examples that should not be added directly to `components/ui` u
 InstagramExportAnalyzer
 ResultsDashboard
 RelationshipTabsController
-RelationshipHealthInsight
-PersonaFilter
+ResultsHero
+NetworkComposition
+ImproveActions
 UserListItem
-ResultPieChart
 EngagementPatternChart
-NetworkVolatilityCard
 HeroSection
 FeatureSection
 PrivacySection
@@ -306,8 +305,8 @@ Rules:
 
 - Normalize usernames before comparison.
 - Deduplicate by normalized username.
-- Keep the semantics of mutual, followers-only, unfollowers, recent unfollowers, blocked, restricted, close friends, and hidden stories stable.
-- Keep relationship health, persona, engagement, volatility, and follower snapshot diff logic under `src/features/relationship/services` unless it becomes clearly owned by a narrower results feature.
+- Keep the semantics of mutual, followers-only, unfollowers (= don't follow you back), recent unfollowers (= accounts the user unfollowed), blocked, restricted, close friends, and hidden stories stable. Analysis field names are legacy but stay: encrypted history snapshots store them.
+- Keep follow-back rate, relationship facts, and follower snapshot diff logic under `src/features/relationship/services` unless it becomes clearly owned by a narrower results feature.
 - Keep sorting/filtering/pagination separate from core relationship computation.
 - Avoid coupling analysis services to React components.
 
@@ -424,16 +423,19 @@ Rules:
 - Keep responsive behavior explicit for desktop and mobile.
 - Use existing design tokens/classes where present in `src/index.css`.
 - Colors come only from the semantic tokens in `src/index.css` (`surface-0/1/2`, `line-subtle/strong`, `fg`/`fg-muted`/`fg-faint`, `brand`/`brand-hover`/`brand-fg`/`on-brand`, `success`/`warning`/`danger`/`danger-fill`, `data-1…5`, `radius-control`/`radius-card`, `shadow-elev-1`/`shadow-elev-2`/`shadow-ring`); the legacy layer (`primary`, `accent`, `bg`, `foreground`) was removed in October 2026, so classes like `text-foreground` or `bg-accent` no longer exist. `Icon`'s `color` is `fg` (default) or `current`. `src/stories/DesignTokens.stories.tsx` shows the tokens.
+- Light and dark: every color, shadow and focus ring token points at a `--theme-*` variable with a dark value (`:root`) and a warm light value (`:root[data-theme="light"]`) in `src/index.css`. Change a color in both blocks, never in a component. `ThemeProvider` (`src/providers`) resolves System/Light/Dark (stored in `localStorage` as `followoo-theme`, System follows the OS live) into `<html data-theme>` and the `theme-color` meta; the inline script in `index.html` applies the same rule before first paint, so keep the two in sync. The navbar `ThemeMenu` (desktop) and `ThemeSwitch` (phone menu) set it. Clerk's components (sign-in, sign-up, account menu) are styled the same way: the `--clerk-*` variables in `src/index.css` point at the theme tokens, so they follow light and dark with no JavaScript; `src/providers/clerkAppearance.ts` only sets what has no variable (text links in `brand-fg`). Don't pass Clerk a translucent border color (`--clerk-color-border`): it fades it further and borders vanish, so it derives them from `--clerk-color-neutral`. Status and data colors are darker in light so they stay readable on white.
 - Color is reserved for meaning: hierarchy comes from surfaces and lines; status colors always come with an icon or word; `fg-faint` and `data-5` are never used for essential text.
 - Never build Tailwind class names at runtime (`bg-${color}`): map props to full, static class strings so Tailwind can see them.
 - Actions: `Button` takes a role, never colors: `variant` (`primary` | `secondary` | `ghost` | `danger`), `size` (`sm` | `md` | `lg`), `loading`. Keep a single `primary` per view. Icon-only actions use `FabIcon`, which requires an `aria-label` and shares Button's variants via `buttonClasses`. Every interactive control shows `focus-visible:shadow-ring`.
 - Messages: `Callout` and `Toast` share `feedbackVariants` (`info` | `success` | `warning` | `danger`); surfaces stay neutral and the variant lives in the icon. Only an inline `Callout variant="danger"` is tinted, for errors that block the user, placed next to their cause. Toasts (`toastService.info/success/warning/danger`) are always neutral and only for transient outcomes; a blocking error is never only a toast.
-- Form fields: wrap every `Input` in `Field` (`label`, `htmlFor`, optional `hint`/`error`/`meta`); it renders the label, wires `aria-describedby`/`aria-invalid` and shows errors with an icon. Don't hand-write `<label>` + red `<p>` pairs. Persona colors come from `personaStyles` (data palette), shared by every persona UI.
-- Small labels (versions, statuses, personas) use `Badge` (`tone`: `neutral` | `brand` | `success` | `warning` | `danger`, optional `dotClass`/`icon`); `PersonaBadge` and `BadgeVersion` are thin wrappers over it. `Separator` is one hairline with no margin: spacing comes from the parent.
-- Charts: wrap them in `ChartCard` (and `ChartStats` for stat blocks) from `src/components/ui/charts/ChartCard.tsx`; take Recharts colors only from `chartTheme.ts`, which mirrors the semantic tokens (SVG props can't rely on CSS variables) and must be updated with `src/index.css`. Series use the data palette in order; highlight only the data point that matters.
+- Form fields: wrap every `Input` in `Field` (`label`, `htmlFor`, optional `hint`/`error`/`meta`); it renders the label, wires `aria-describedby`/`aria-invalid` and shows errors with an icon. Don't hand-write `<label>` + red `<p>` pairs.
+- Small labels (versions, statuses, relationship facts) use `Badge` (`tone`: `neutral` | `brand` | `success` | `warning` | `danger`, optional `dotClass`/`icon`); `BadgeVersion` is a thin wrapper over it. `Separator` is one hairline with no margin: spacing comes from the parent.
+- Charts: wrap them in `ChartCard` (and `ChartStats` for stat blocks) from `src/components/ui/charts/ChartCard.tsx`; take Recharts and inline-SVG colors only from `chartTheme.ts`, whose values are `var(--color-…)` strings, so charts follow the theme (browsers resolve var() in SVG attributes); code that interpolates a color itself (GSAP) reads the live value with `readThemeColor`. Series use the data palette in order; highlight only the data point that matters.
+- Relationship groups: the labels and colors of Mutual, Don't follow you back and You don't follow back (data-1/3/2, in that reading order) come only from `RELATIONSHIP_GROUPS` in `src/features/relationship/constants/relationshipGroups.ts`, shared by the results tabs, the "Your network" bars and the analysis loading screen. Never write these labels or colors by hand in a screen.
+- Results page (`src/features/results`): reading order is answer → composition → how to improve → lists. `ResultsHero` tints its glow and ring by follow-back level (success ≥ 70%, warning ≥ 40%, danger below), always with the level written in a badge. Per-list copy (`description`, `action` "What you can do", `dateLabel` for the row dates) lives in `resultTabContent.ts`; the open list is mirrored in the URL hash (`resultListLinks.ts`). Rows show facts from other lists (`relationshipFactsService`), never personas or guesses about behavior. Numbers count up, the ring and bars fill (`useResultsPageAnimation`, `data-count`/`data-ring`/`data-bar`); the DOM holds the final values, so reduced motion shows them at once.
 - CSS layers in `src/index.css`: element defaults (`html`, `body`, `h1`–`h5`) are in `@layer base` and the text styles (`p1-r`, `l2-b`, …) in `@layer components`, so Tailwind utilities always refine them — never use the important modifier (`!`) to beat them. 
-- Page width: `Container size="prose"` (768px, default) for single-column reading, `size="app"` (1120px) for dashboards, charts and pages with a side column (support, legal, updates), whose text column stays at about 680px. Content pages open with `PageHeader` (`kicker`, `title`, optional `description`/`meta`/`actions`, `flush`, `compact` for task pages that must fit one screen, `wide` when the content below is full width), which carries the `data-page-animate` hooks; legal pages render through `LegalDocument` with sections as data, so the legal text stays verbatim. Toasts mount with `ScreenMount position="toast"`: bottom and full width on phones (clear of the header), top-right from `sm`.
-- Dialogs use `Modal` (`src/components/ui/Modal.tsx`): it renders through a portal on `document.body`, so a sticky header with `backdrop-filter` or a GSAP transform can't become the containing block of its `position: fixed` and push it off screen. Centered from `sm`, bottom sheet on phones; Esc/scrim close it (unless `closeDisabled`), focus is trapped and restored. Never hand-roll `fixed inset-0` overlays inside other components.
+- Page width: `Container size="prose"` (768px, default) for single-column reading, `size="app"` (1120px) for dashboards, charts and pages with a side column (support, legal, updates), whose text column stays at about 680px. Content pages open with `PageHeader` (`kicker`, `title`, optional `description`/`meta`/`actions`, `flush`, `compact` for task pages that must fit one screen, `wide` when the content below is full width), which carries the `data-page-animate` hooks; legal pages render through `LegalDocument` with sections as data, so the legal text stays verbatim. Every page ends with `SiteFooter` (`src/components/ui`), placed after the page's last `Container` inside its `min-h-svh` column; the home keeps its own footer section plus the big wordmark. `NavBar`, `SiteFooter` and the home footer sit inside `Container size="app"`, so the logo, the first heading and the footer share one left edge on every page. Section kickers are text only (`text-brand-fg text-[13px] font-medium`), with no icon box. `DropdownCard` has no max width of its own: the parent decides it. The logo is Followoo's own (it replaced a free stock icon): its shape lives once in `src/components/ui/logoShape.ts` (`LOGO_BODY`, `LOGO_EYES`, `LOGO_MOUTH`, 120-unit frame). `public/favicon.svg` is that shape with the face cut out, in the fixed brand color `#6366F1` for both themes; NavBar, footer, README and the OG template use the file; `Mascot` draws the shape from `logoShape.ts`. If the shape changes, update both and regenerate the four `public/icons` PNGs (dark background, same file names). The mascot (`Mascot`, `src/components/ui`) is that logo with a face: eight poses (`happy` default and home, `think` loading, `cheer`/`curious` results by follow-back level, `search` empty search, `party` empty-for-a-good-reason lists, `sleep` nothing to show, `oops` errors and 404), fixed brand colors in both themes, always decorative (`aria-hidden`, the text next to it carries the meaning). It moves only by floating and blinking: no waving arm, which read as a stuck-on piece (the hero dropped it); `oops` has no arm either. It is never sad, so a low score never reads as mockery; at most one mascot per screen, never on top of data. `Orbits` (three rings in the group colors, each turning at its own speed) is the brand motif: behind the home preview (in their own layer on the hero's grid, faded out by two `surface-0` bands before the navbar and the section's bottom edge, so no ring is cut by a hard line) and around the results rate ring, from `lg` only; phones get no orbits behind content. Their animations are CSS in `src/index.css` and stop with reduced motion. Toasts mount with `ScreenMount position="toast"`: bottom and full width on phones (clear of the header), top-right from `sm`.
+- Dialogs use `Modal` (`src/components/ui/Modal.tsx`): it renders through a portal on `document.body`, so a sticky header with `backdrop-filter` or a GSAP transform can't become the containing block of its `position: fixed` and push it off screen. Centered from `sm`, bottom sheet on phones; Esc/scrim/close button play its exit (dialog scale-in, sheet slide-up) before calling `onClose` (unless `closeDisabled`), focus is trapped and restored. Buttons inside a dialog (Cancel, Done, a successful submit) close it through `closeRef`, which plays the same exit; unmounting the modal from outside skips it. Never hand-roll `fixed inset-0` overlays inside other components.
 - Shared UI components should expose `className` when composition needs it.
 - Do not introduce a second styling system without explicit approval.
 
@@ -444,8 +446,10 @@ Animation code belongs in `src/animations` or feature-local animation hooks when
 Rules:
 
 - Import GSAP through `@/animations/gsap`; do not import directly from `gsap` in application code unless creating the GSAP setup module itself.
-- Use existing GSAP setup and animation token conventions.
-- Keep `src/animations` for GSAP setup, tokens, presets, and reusable animation hooks.
+- Followoo motion: use only the shared durations and curves. GSAP takes `motion` from `src/animations/tokens.ts`; CSS uses `duration-150` (fast: hover, color, press), `duration-200` (base: menus, tabs, toggles), `duration-300` (slow: modals, sheets, accordions) or `duration-500` (entrance: page blocks, count-ups), with `ease-motion-out` to enter and `ease-motion-in` to leave. Exits take ~70% of the entrance. Never invent other timings.
+- Reduced motion is global: an unlayered rule in `src/index.css` collapses CSS transitions, and `src/animations/gsap.ts` speeds the GSAP timeline up so every tween lands at once. Endless loops (`repeat: -1`) must still check `prefers-reduced-motion` and not start.
+- Standard component motion lives in the shared components, not in callers: `buttonClasses` presses to 96%; every menu uses `useDropdownMenuAnimation(ref, isOpen, origin)`; segmented tabs use `TabIndicator` with `TabButton withIndicator` so the active background slides; `Modal` animates its own enter and exit and calls `onClose` after the exit. Anything that opens or closes in place (FAQ answers, the "changed username" tag, "Your own changes", "Show N more", a deleted History row, the selection checkboxes) uses `Collapse` (`src/components/ui/Collapse.tsx`, `axis="x"` for a column), with its chevron rotating in `duration-300 ease-motion-out`; a block that arrives or leaves after the page loaded (the since-last card, `ComparisonNote`, the History save banner) uses `Collapse motion="entrance" unmountOnClose`, with its gap from the block above as padding inside the fold; a block that replaces a placeholder or a whole page state uses the `animate-enter` class (`animate-fade-in` for a small swap like a header label). Content that appears or disappears while the user looks at the page never pops in or out with a bare `{condition && …}`. The `Foundations/Motion` story shows all of them.
+- Keep `src/animations` for GSAP setup, tokens and reusable animation hooks.
 - Move page/feature-specific timelines to feature-local animation hooks, such as `src/features/landing/animations/useLandingPageAnimations.ts` or `src/features/results/animations/useResultPageAnimations.ts`.
 - Keep animation selectors and refs understandable.
 - Respect cleanup to avoid duplicated animations after route changes or remounts.
@@ -483,6 +487,7 @@ Rules:
 - Do not use lazy route components in `src/AppRoutesPrerender.tsx`; `renderToString` cannot wait for them and may output only fallback markup.
 - Avoid module-level DOM or animation side effects in code imported by prerendered routes.
 - When adding a new public SEO route, update the shared route tree, sitemap config, and prerender route list together.
+- Unknown paths: the route tree ends with `path="*"` -> `NotFound` (`src/pages/NotFound.tsx`, `noIndex`), never a redirect to `/`. The prerender list includes `/404`, written to `dist/404.html`; Vercel serves that file with a real 404 status for every path that matches no static file or rewrite, so a new client-only route also needs a `vercel.json` rewrite (like `/results` and `/history`) or it will 404 on reload.
 
 ## Errors
 

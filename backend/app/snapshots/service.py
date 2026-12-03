@@ -29,8 +29,14 @@ def _is_valid_uuid(value: str) -> bool:
         return False
 
 
-def create_snapshot(user_id: str, encrypted_blob: str, iv: str) -> SnapshotListItem:
-    return insert_snapshot(user_id, encrypted_blob, iv)
+def create_snapshot(
+    user_id: str,
+    encrypted_blob: str,
+    iv: str,
+    encrypted_meta: str | None = None,
+    meta_iv: str | None = None,
+) -> SnapshotListItem:
+    return insert_snapshot(user_id, encrypted_blob, iv, encrypted_meta, meta_iv)
 
 
 def list_user_snapshots(

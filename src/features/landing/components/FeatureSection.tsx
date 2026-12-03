@@ -17,7 +17,7 @@ const cards = [
   },
   {
     title: "Instant insights",
-    text: "Quickly see who unfollowed you with simple filters.",
+    text: "See who doesn't follow you back, with search and sorting.",
     iconName: "eye" as IconName,
   },
 ];
@@ -54,7 +54,7 @@ export function FeaturesSection() {
           .
         </p>
 
-        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
           {cards.map((card) => (
             <div key={card.title} data-animate="feature-card">
               <Card

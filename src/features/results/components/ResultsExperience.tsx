@@ -1,60 +1,127 @@
+import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { ANALYTICS_EVENTS, analyticsService } from "@/analytics";
 import { useResultsPageAnimation } from "@/animations/pages/useResultsPageAnimation";
+import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { Container } from "@/components/ui/Container";
-import { ChartStats } from "@/components/ui/charts/ChartCard";
-import { NetworkVolatilityCard } from "@/components/ui/charts/NetworkVolatilityCard";
-import { RecentUnfollowActivityChart } from "@/components/ui/charts/RecentUnfollowActivityChart";
-import { ResultsPieChart } from "@/components/ui/charts/ResultPieChart";
 import { Field } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
+import { Mascot, type MascotPose } from "@/components/ui/Mascot";
 import { NavBar } from "@/components/ui/NavBar";
 import { Paginator } from "@/components/ui/Paginator";
-import { PersonaFilter } from "@/components/ui/PersonaFilter";
-import { RelationshipHealthInsight } from "@/components/ui/RelationshipHealthInsight";
 import Seo from "@/components/ui/Seo";
+import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SortSelect } from "@/components/ui/SortSelect";
 import { UserListItem } from "@/components/ui/UserListItem";
 import { HistorySavePrompt } from "@/features/history/components/HistorySavePrompt";
-import { calculateNetworkVolatility } from "@/features/relationship/services/recentUnfollowActivityService";
-import { calculateRelationshipHealthScore } from "@/features/relationship/services/relationshipHealthService";
+import { useSinceLastAnalysis } from "@/features/history/hooks/useSinceLastAnalysis";
+import { formatExportDateSentence } from "@/features/history/utils/formatSnapshotDate";
+import type { RelationshipGroupCounts } from "@/features/relationship/constants/relationshipGroups";
+import { calculateFollowBackRate } from "@/features/relationship/services/followBackRateService";
 import {
-  classifyUserPersona,
-  groupUsersByPersona,
-} from "@/features/relationship/services/userPersonaService";
+  buildRelationshipFactIndex,
+  getRelationshipFacts,
+} from "@/features/relationship/services/relationshipFactsService";
+import {
+  LIST_HASHES,
+  tabFromHash,
+} from "@/features/results/config/resultListLinks";
 import {
   getResultsEmptyState,
   getResultsTabInfo,
 } from "@/features/results/config/resultTabContent";
 import type { SortKey, TabKey } from "@/features/results/types/results.types";
 import { formatDate } from "@/lib";
-import type {
-  InstagramAnalysisResult,
-  UserPersona,
-} from "@/types/instagram.types";
+import type { InstagramAnalysisResult } from "@/types/instagram.types";
+import { ComparisonNote } from "./ComparisonNote";
+import { ImproveActions } from "./ImproveActions";
+import { NetworkComposition } from "./NetworkComposition";
+import { ResultsHero } from "./ResultsHero";
 import { ResultsListSwitcher } from "./ResultsListSwitcher";
+import { SinceLastAnalysis } from "./SinceLastAnalysis";
+
+// Outline shown for a moment around the lists when a link opens one, in
+// the color of the list's group.
+const FLASH_CLASSES: Partial<Record<TabKey, string>> = {
+  mutual: "ring-data-1/60",
+  unfollowers: "ring-data-3/60",
+  followersOnly: "ring-data-2/60",
+};
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export function ResultsExperience({
   analysis,
   isHistorySavePending = false,
+  compareWithLastAnalysis = false,
+  onBack,
 }: {
   analysis: InstagramAnalysisResult;
   /** Fresh analysis that wasn't saved because history was locked. */
   isHistorySavePending?: boolean;
+  /** Fresh analysis: compare it with the last one saved in History. */
+  compareWithLastAnalysis?: boolean;
+  /** Shown as "Back to history" when a saved analysis is opened. */
+  onBack?: () => void;
 }) {
+  const navigate = useNavigate();
+  const sinceLast = useSinceLastAnalysis(analysis, compareWithLastAnalysis);
   const [sortBy, setSortBy] = useState<SortKey>("recentDesc");
-  const [activeTab, setActiveTab] = useState<TabKey>("mutual");
+  // Opens on the list in the address (#…) or on the answer people come
+  // for: who doesn't follow them back.
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    () =>
+      (typeof window !== "undefined" && tabFromHash(window.location.hash)) ||
+      "unfollowers"
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedPersona, setSelectedPersona] = useState<UserPersona | null>(
-    null
-  );
+  const [isListFlashing, setIsListFlashing] = useState(false);
 
   const itemsPerPage = 20;
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const listsRef = useRef<HTMLElement | null>(null);
+  const flashTimeoutRef = useRef<number | null>(null);
 
-  useResultsPageAnimation(rootRef);
+  useResultsPageAnimation(rootRef, activeTab);
+
+  const counts: RelationshipGroupCounts = useMemo(
+    () => ({
+      mutual: analysis.mutual.length,
+      unfollowers: analysis.unfollowers.length,
+      followersOnly: analysis.followersOnly.length,
+    }),
+    [analysis]
+  );
+  const followersTotal = counts.mutual + counts.followersOnly;
+  const followingTotal = counts.mutual + counts.unfollowers;
+
+  const followBackRate = useMemo(
+    () => calculateFollowBackRate(analysis),
+    [analysis]
+  );
+
+  // The mascot reacts to the follow-back rate, but is never sad: a low
+  // score gets the curious face, not a disappointed one.
+  const titleMascot: MascotPose | null =
+    followBackRate.level === "noData"
+      ? null
+      : followBackRate.level === "balanced"
+        ? "cheer"
+        : "curious";
+
+  const factIndex = useMemo(
+    () => buildRelationshipFactIndex(analysis),
+    [analysis]
+  );
 
   const users = useMemo(() => {
     switch (activeTab) {
@@ -86,23 +153,12 @@ export function ResultsExperience({
   const filteredUsers = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    let results = users;
+    if (!normalizedQuery) return users;
 
-    // Filter by persona
-    if (selectedPersona) {
-      results = results.filter(
-        (user) => classifyUserPersona(user, analysis) === selectedPersona
-      );
-    }
-
-    if (!normalizedQuery) {
-      return results;
-    }
-
-    return results.filter((user) =>
+    return users.filter((user) =>
       user.username.toLowerCase().includes(normalizedQuery)
     );
-  }, [users, searchQuery, selectedPersona, analysis]);
+  }, [users, searchQuery]);
 
   const hasUsersInCurrentTab = users.length > 0;
   const hasSearchQuery = searchQuery.trim().length > 0;
@@ -144,28 +200,22 @@ export function ResultsExperience({
 
   const paginatedUsers = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-
-    return sortedUsers.slice(startIndex, endIndex);
+    return sortedUsers.slice(startIndex, startIndex + itemsPerPage);
   }, [sortedUsers, currentPage]);
 
-  const chartData = useMemo(
-    () => [
-      { name: "Mutual", value: analysis.mutual.length },
-      { name: "Follower", value: analysis.followersOnly.length },
-      { name: "Following", value: analysis.unfollowers.length },
-    ],
-    [analysis]
-  );
+  // The open list goes in the address, so Back and reload land on it.
+  useEffect(() => {
+    const hash = `#${LIST_HASHES[activeTab]}`;
+    if (window.location.hash !== hash) {
+      window.history.replaceState(window.history.state, "", hash);
+    }
+  }, [activeTab]);
 
-  const relationshipHealthInsight = useMemo(
-    () => calculateRelationshipHealthScore(analysis),
-    [analysis]
-  );
-
-  const networkVolatility = useMemo(
-    () => calculateNetworkVolatility(analysis),
-    [analysis]
+  useEffect(
+    () => () => {
+      if (flashTimeoutRef.current) window.clearTimeout(flashTimeoutRef.current);
+    },
+    []
   );
 
   function handleActiveTabChange(tab: TabKey) {
@@ -173,13 +223,23 @@ export function ResultsExperience({
     setCurrentPage(1);
   }
 
-  function handleSearchQueryChange(value: string) {
-    setSearchQuery(value);
-    setCurrentPage(1);
+  /** From "See who", "Open list" and the network bars: show that list. */
+  function openList(tab: TabKey) {
+    handleActiveTabChange(tab);
+    listsRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "start",
+    });
+    setIsListFlashing(true);
+    if (flashTimeoutRef.current) window.clearTimeout(flashTimeoutRef.current);
+    flashTimeoutRef.current = window.setTimeout(
+      () => setIsListFlashing(false),
+      1400
+    );
   }
 
-  function handlePersonaChange(persona: UserPersona | null) {
-    setSelectedPersona(persona);
+  function handleSearchQueryChange(value: string) {
+    setSearchQuery(value);
     setCurrentPage(1);
   }
 
@@ -187,19 +247,6 @@ export function ResultsExperience({
     setSortBy(sort);
     setCurrentPage(1);
   }
-
-  const personaCounts = useMemo(
-    () => groupUsersByPersona(users, analysis),
-    [users, analysis]
-  );
-
-  useEffect(() => {
-    if (!selectedPersona) return;
-
-    if (personaCounts[selectedPersona] === 0) {
-      setSelectedPersona(null);
-    }
-  }, [personaCounts, selectedPersona]);
 
   useEffect(() => {
     analyticsService.track(ANALYTICS_EVENTS.RESULTS_TAB_CHANGED, {
@@ -221,7 +268,7 @@ export function ResultsExperience({
     });
   }, [searchQuery, activeTab]);
 
-  const tabInfos = useMemo(() => getResultsTabInfo(activeTab), [activeTab]);
+  const tabInfo = useMemo(() => getResultsTabInfo(activeTab), [activeTab]);
 
   return (
     <>
@@ -236,11 +283,24 @@ export function ResultsExperience({
         <NavBar />
 
         <Container size="app" className="flex min-h-svh flex-col">
+          {/* Reading order: the answer, what the totals are made of, how
+              to improve, then the lists. */}
           <div
             ref={rootRef}
-            className="flex w-full min-w-0 flex-1 flex-col gap-6 pt-8 pb-12 text-start md:pt-12"
+            className="flex w-full min-w-0 flex-1 flex-col gap-5 pt-8 pb-12 text-start md:pt-12"
           >
-            <header data-animate="hero-item" className="flex flex-col gap-2">
+            {onBack && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="arrowLeft"
+                onClick={onBack}
+                className="-ml-3 self-start"
+              >
+                Back to history
+              </Button>
+            )}
+            <header data-animate="hero-item" className="flex flex-col gap-1.5">
               <p className="text-success inline-flex items-center gap-1.5 text-xs font-medium">
                 <Icon
                   name="lock"
@@ -251,65 +311,83 @@ export function ResultsExperience({
                 />
                 Processed in your browser
               </p>
-              <h1 className="text-fg text-[28px] leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[32px]">
-                Your Instagram network analysis
+              <h1 className="text-fg flex items-center gap-2.5 text-[28px] leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[32px]">
+                {titleMascot && (
+                  <Mascot
+                    pose={titleMascot}
+                    size={44}
+                    className="size-[34px] sm:size-11"
+                  />
+                )}
+                Your results
               </h1>
-              <p className="text-fg-muted max-w-2xl text-sm leading-6 text-pretty">
-                A quick overview of your relationship groups, patterns, and
-                account insights.
+              <p className="text-fg-muted text-sm tabular-nums">
+                {followersTotal} followers · {followingTotal} following ·{" "}
+                {analysis.exportedAt
+                  ? `export created ${formatExportDateSentence(analysis.exportedAt)}`
+                  : "analyzed on your device"}
               </p>
             </header>
 
+            {/* Blocks that arrive or leave after the page loaded fold in
+                and out (Collapse). Their gap from the block above is
+                padding inside the fold, so the page never jumps by it. */}
             {isHistorySavePending && (
-              <div data-animate="hero-item" className="empty:hidden">
-                <HistorySavePrompt analysis={analysis} />
+              <div data-animate="hero-item" className="-mt-5 empty:hidden">
+                <HistorySavePrompt analysis={analysis} className="pt-5" />
               </div>
             )}
 
             <div data-animate="hero-item">
-              <ChartStats
-                stats={[
-                  {
-                    label: "Followers",
-                    value: analysis.sourceCounts.followers,
-                  },
-                  {
-                    label: "Following",
-                    value: analysis.sourceCounts.following,
-                  },
-                  { label: "Mutual", value: analysis.mutual.length },
-                  {
-                    label: "Recent unfollowers",
-                    value: analysis.recentUnfollowers.length,
-                  },
-                ]}
+              <ResultsHero
+                followBackRate={followBackRate}
+                notFollowingBackCount={counts.unfollowers}
+                onSeeWho={() => openList("unfollowers")}
               />
             </div>
 
-            <div
-              data-animate="hero-item"
-              className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2"
-            >
-              <RelationshipHealthInsight insight={relationshipHealthInsight} />
-              <ResultsPieChart
-                data={chartData}
-                title="Relationship breakdown"
-              />
+            <div data-animate="hero-item" className="-mt-5 empty:hidden">
+              <Collapse
+                open={sinceLast.status === "ready"}
+                motion="entrance"
+                unmountOnClose
+              >
+                {sinceLast.status === "ready" && (
+                  <div className="pt-5">
+                    <SinceLastAnalysis
+                      comparison={sinceLast.comparison}
+                      onSeeWho={() => navigate("/history?open=latest")}
+                    />
+                  </div>
+                )}
+              </Collapse>
             </div>
 
-            <div
-              data-animate="hero-item"
-              className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2"
-            >
-              <RecentUnfollowActivityChart
-                recentUnfollowers={analysis.recentUnfollowers}
+            <div data-animate="hero-item">
+              <NetworkComposition counts={counts} onOpenList={openList} />
+            </div>
+
+            <div data-animate="hero-item" className="empty:hidden">
+              <ImproveActions counts={counts} onOpenList={openList} />
+            </div>
+
+            <div data-animate="hero-item" className="-mt-5 empty:hidden">
+              <ComparisonNote
+                hidden={sinceLast.status === "ready"}
+                className="pt-5"
               />
-              <NetworkVolatilityCard volatility={networkVolatility} />
             </div>
 
             <section
+              ref={listsRef}
+              id="results-lists"
+              aria-label="Lists"
               data-animate="hero-item"
-              className="border-line-subtle bg-surface-1 shadow-elev-1 flex min-w-0 flex-col rounded-card border"
+              className={clsx(
+                "border-line-subtle bg-surface-1 shadow-elev-1 flex min-w-0 scroll-mt-20 flex-col rounded-card border ring-0 transition-shadow duration-500",
+                isListFlashing &&
+                  clsx("ring-2", FLASH_CLASSES[activeTab] ?? "ring-brand-fg/60")
+              )}
             >
               <div className="border-line-subtle flex flex-col gap-4 border-b p-4 sm:p-5">
                 <ResultsListSwitcher
@@ -318,20 +396,26 @@ export function ResultsExperience({
                   onChange={handleActiveTabChange}
                 />
 
-                <div>
-                  <h2 className="text-fg text-base leading-snug font-semibold tracking-[-0.01em]">
-                    {tabInfos.sectionTitle}
-                  </h2>
-                  <p className="text-fg-muted mt-1 max-w-2xl text-[13px] leading-[1.55] text-pretty">
-                    {tabInfos.description}
-                  </p>
+                <div className="border-line-subtle bg-surface-0 grid gap-3 rounded-control border px-4 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-6">
+                  <div>
+                    <h2 className="text-fg text-sm font-semibold">
+                      {tabInfo.sectionTitle}
+                    </h2>
+                    <p className="text-fg-muted mt-1 text-[13px] leading-[1.55] text-pretty">
+                      {tabInfo.description}
+                    </p>
+                  </div>
+                  {tabInfo.action && (
+                    <div>
+                      <p className="text-brand-fg text-sm font-semibold">
+                        What you can do
+                      </p>
+                      <p className="text-fg-muted mt-1 text-[13px] leading-[1.55] text-pretty">
+                        {tabInfo.action}
+                      </p>
+                    </div>
+                  )}
                 </div>
-
-                <PersonaFilter
-                  personaCounts={personaCounts}
-                  selectedPersona={selectedPersona}
-                  onPersonaChange={handlePersonaChange}
-                />
 
                 <div className="flex w-full flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <Field
@@ -353,10 +437,16 @@ export function ResultsExperience({
                     value={sortBy}
                     onChange={handleSortChange}
                     options={[
-                      { label: "A-Z", value: "alphabeticalAsc" },
-                      { label: "Z-A", value: "alphabeticalDesc" },
-                      { label: "Most recent", value: "recentDesc" },
-                      { label: "Oldest", value: "recentAsc" },
+                      { label: "Name, A-Z", value: "alphabeticalAsc" },
+                      { label: "Name, Z-A", value: "alphabeticalDesc" },
+                      {
+                        label: "Date followed, newest first",
+                        value: "recentDesc",
+                      },
+                      {
+                        label: "Date followed, oldest first",
+                        value: "recentAsc",
+                      },
                     ]}
                     className="w-full md:w-auto"
                   />
@@ -374,6 +464,11 @@ export function ResultsExperience({
 
                 {emptyState ? (
                   <div className="flex min-h-48 w-full flex-col items-center justify-center px-4 py-10 text-center sm:px-6">
+                    <Mascot
+                      pose={emptyState.mascot}
+                      size={72}
+                      className="mb-3"
+                    />
                     <h3 className="text-fg text-base font-semibold">
                       {emptyState.title}
                     </h3>
@@ -392,7 +487,12 @@ export function ResultsExperience({
                         <UserListItem
                           user={user}
                           formatDate={formatDate}
-                          persona={classifyUserPersona(user, analysis)}
+                          datePrefix={tabInfo.dateLabel}
+                          badges={getRelationshipFacts(
+                            factIndex,
+                            user.username,
+                            activeTab
+                          ).map((fact) => fact.label)}
                           appearance="row"
                         />
                       </li>
@@ -413,6 +513,7 @@ export function ResultsExperience({
             </section>
           </div>
         </Container>
+        <SiteFooter />
       </section>
     </>
   );

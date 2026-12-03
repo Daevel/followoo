@@ -3,7 +3,7 @@ import {
   type AnalysisComparison,
   compareAnalysisSnapshots,
 } from "@/features/relationship/services/analysisComparisonService";
-import type { SnapshotListItem } from "../services/historyService";
+import type { HistoryEntry } from "../services/snapshotMeta";
 import { useOpenSnapshot } from "./useOpenSnapshot";
 
 export type SnapshotComparisonStatus = "idle" | "loading" | "ready" | "error";
@@ -23,8 +23,8 @@ export function useSnapshotComparison() {
 
   const compare = useCallback(
     async (
-      a: SnapshotListItem,
-      b: SnapshotListItem,
+      a: Pick<HistoryEntry, "id" | "createdAt">,
+      b: Pick<HistoryEntry, "id" | "createdAt">,
       masterKey: Uint8Array<ArrayBuffer>
     ): Promise<AnalysisComparison | null> => {
       setStatus("loading");

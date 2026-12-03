@@ -9,7 +9,10 @@ Analyze your Instagram followers and relationships using your official Instagram
 
 Take a look: https://followoo.app
 
-![Followoo Hero](./docs/images/hero.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/hero-light.png">
+  <img alt="Followoo Hero" src="./docs/images/hero.png">
+</picture>
 
 Followoo is a privacy-focused tool that allows you to analyze your Instagram relationships directly in the browser using the ZIP file provided by Instagram's official data export.
 
@@ -26,14 +29,20 @@ Followoo provides a set of tools to understand your Instagram connections more c
 • **Mutual connections**  
 See users that you follow and who follow you back.
 
-• **Followers**  
-Identify accounts that follow you but you don't follow back.
+• **Don't follow you back**  
+Accounts you follow that don't follow you.
 
-• **Unfollowers**  
-Detect accounts you follow that do not follow you.
+• **You don't follow back**  
+Accounts that follow you but you don't follow back.
 
-• **Recent unfollowers**  
-View accounts that recently unfollowed you (based on export data).
+• **Follow-back rate**  
+How many of the people you follow follow you back.
+
+• **You unfollowed**  
+Accounts you recently stopped following, as listed by Instagram.
+
+• **Light and dark theme**  
+Follows your system by default, or pick Light or Dark from the navbar.
 
 • **Blocked users**  
 List the users you have blocked.
@@ -72,19 +81,31 @@ Once the page is refreshed or closed, the data disappears.
 
 ### Results Overview
 
-![Results](./docs/images/results.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/results-light.png">
+  <img alt="Results" src="./docs/images/results.png">
+</picture>
 
 ### Search and Sorting
 
-![Search](./docs/images/search.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/search-light.png">
+  <img alt="Search" src="./docs/images/search.png">
+</picture>
 
 ### Mobile Experience
 
-![Mobile](./docs/images/mobile.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/mobile-light.png">
+  <img alt="Mobile" src="./docs/images/mobile.png">
+</picture>
 
 ### Upload ZIP
 
-![Upload](./docs/images/upload.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/upload-light.png">
+  <img alt="Upload" src="./docs/images/upload.png">
+</picture>
 
 ---
 
@@ -265,8 +286,7 @@ Planned enhancements include:
 • Export results to CSV  
 • Visual graphs of relationships  
 • Dataset comparison between exports  
-• Improved analytics  
-• Dark / light theme switch
+• Improved analytics
 
 ---
 

@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ERROR_CODES } from "@/errors";
+import { generateMasterKey } from "@/features/sync/crypto";
 import { useHistorySnapshots } from "./useHistorySnapshots";
+
+const masterKey = generateMasterKey();
 
 const useAuthMock = vi.fn();
 const handleAppErrorMock = vi.fn();
@@ -40,7 +43,7 @@ describe("useHistorySnapshots", () => {
       { id: "2", createdAt: "2026-10-02T00:00:00Z" },
     ]);
 
-    const { result } = renderHook(() => useHistorySnapshots());
+    const { result } = renderHook(() => useHistorySnapshots(masterKey));
 
     await waitFor(() => {
       expect(result.current.status).toBe("loaded");
@@ -55,7 +58,7 @@ describe("useHistorySnapshots", () => {
     });
     listSnapshotsMock.mockRejectedValue(new Error("status 500"));
 
-    const { result } = renderHook(() => useHistorySnapshots());
+    const { result } = renderHook(() => useHistorySnapshots(masterKey));
 
     await waitFor(() => {
       expect(result.current.status).toBe("error");
@@ -69,7 +72,7 @@ describe("useHistorySnapshots", () => {
   it("reports AUTH_SESSION_UNAVAILABLE when getToken() resolves to null", async () => {
     useAuthMock.mockReturnValue({ getToken: vi.fn().mockResolvedValue(null) });
 
-    const { result } = renderHook(() => useHistorySnapshots());
+    const { result } = renderHook(() => useHistorySnapshots(masterKey));
 
     await waitFor(() => {
       expect(result.current.status).toBe("error");
@@ -89,7 +92,7 @@ describe("useHistorySnapshots", () => {
     ]);
     deleteSnapshotMock.mockResolvedValue(undefined);
 
-    const { result } = renderHook(() => useHistorySnapshots());
+    const { result } = renderHook(() => useHistorySnapshots(masterKey));
     await waitFor(() => {
       expect(result.current.status).toBe("loaded");
     });
@@ -101,7 +104,7 @@ describe("useHistorySnapshots", () => {
 
     expect(removed).toBe(true);
     expect(result.current.items).toEqual([
-      { id: "2", createdAt: "2026-10-02T00:00:00Z" },
+      { id: "2", createdAt: "2026-10-02T00:00:00Z", exportedAt: null },
     ]);
   });
 
@@ -114,7 +117,7 @@ describe("useHistorySnapshots", () => {
     ]);
     deleteSnapshotMock.mockRejectedValue(new Error("status 500"));
 
-    const { result } = renderHook(() => useHistorySnapshots());
+    const { result } = renderHook(() => useHistorySnapshots(masterKey));
     await waitFor(() => {
       expect(result.current.status).toBe("loaded");
     });
@@ -126,7 +129,7 @@ describe("useHistorySnapshots", () => {
 
     expect(removed).toBe(false);
     expect(result.current.items).toEqual([
-      { id: "1", createdAt: "2026-10-01T00:00:00Z" },
+      { id: "1", createdAt: "2026-10-01T00:00:00Z", exportedAt: null },
     ]);
     const [error] = handleAppErrorMock.mock.calls[0];
     expect(error).toMatchObject({
