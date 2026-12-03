@@ -53,8 +53,11 @@ function getLastLineClass(index: number, total: number) {
   return index === total - 1 ? "w-2/3" : "w-full";
 }
 
+// Inner blocks of the text/card/list variants size themselves through
+// `className`; a default size would add its own height and width on top
+// and win over them (the avatar turned into a pill, lines lost their width).
 function SkeletonBlock({
-  size = "md",
+  size,
   shape = "rectangle",
   ariaLabel = "Loading",
   className = "",
@@ -62,7 +65,7 @@ function SkeletonBlock({
 }: SkeletonBlockProps) {
   const combinedClasses = [
     "skeleton-base transition-colors overflow-hidden",
-    sizeClasses[size],
+    size && sizeClasses[size],
     shapeClasses[shape],
     animationClasses[animation],
     className,
