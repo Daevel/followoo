@@ -243,10 +243,10 @@ function HistoryList({
       <Skeleton
         variant="list"
         items={4}
-        lines={1}
-        shape="rectangle"
+        lines={2}
+        shape="circle"
         animation="wave"
-        size="md"
+        size="lg"
         ariaLabel="Loading your history"
       />
     );
@@ -298,7 +298,7 @@ function HistoryList({
           variant="list"
           items={1}
           lines={2}
-          shape="rectangle"
+          shape="circle"
           animation="wave"
           size="lg"
           ariaLabel="Comparing your last two analyses"
@@ -739,10 +739,10 @@ function HistorySkeleton({ label }: { label: string }) {
     <Skeleton
       variant="list"
       items={3}
-      lines={1}
-      shape="rectangle"
+      lines={2}
+      shape="circle"
       animation="wave"
-      size="md"
+      size="lg"
       ariaLabel={label}
     />
   );
